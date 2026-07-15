@@ -1,6 +1,23 @@
-export type GlyphMode = 'ascii' | 'blocks' | 'braille' | 'emoji' | 'custom' | 'illusion'
-export type DitherMode = 'none' | 'bayer' | 'floyd'
-export type ColorMode = 'mono' | 'source' | 'duotone'
+export type GlyphMode =
+  | 'ascii'
+  | 'contour'
+  | 'blocks'
+  | 'braille'
+  | 'halftone'
+  | 'emoji'
+  | 'custom'
+  | 'illusion'
+export type DitherMode =
+  | 'none'
+  | 'bayer'
+  | 'floyd'
+  | 'atkinson'
+  | 'jarvis'
+  | 'stucki'
+  | 'sierra'
+  | 'burkes'
+  | 'bluenoise'
+export type ColorMode = 'mono' | 'source' | 'duotone' | 'palette'
 
 export interface RenderSettings {
   mode: GlyphMode
@@ -17,8 +34,8 @@ export interface RenderSettings {
   customRamp: string
   foreground: string
   background: string
-  // Fields below are reserved for later stages; they carry defaults and drive no
-  // behavior yet, so downstream agents never have to reopen this type file.
+  // mapping = 'structure' is wired by the structural renderer stage; density is the
+  // default. The remaining fields below drive subcell, auto-levels and palette color.
   mapping: 'density' | 'structure'
   subcell: '1x1' | '2x2' | '2x3'
   autoLevels: boolean

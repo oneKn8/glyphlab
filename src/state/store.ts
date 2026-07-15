@@ -28,8 +28,10 @@ export const MODES: Array<{ id: GlyphMode; label: string; short: string }> = [
 
 export const MODE_DEFAULTS: Record<GlyphMode, Partial<RenderSettings>> = {
   ascii: { columns: 72, dither: 'none', contrast: 12, threshold: 0.5 },
+  contour: { columns: 88, dither: 'none', contrast: 22, edge: 30, threshold: 0.35 },
   blocks: { columns: 64, dither: 'bayer', contrast: 18, threshold: 0.5 },
   braille: { columns: 64, dither: 'floyd', contrast: 20, threshold: 0.5 },
+  halftone: { columns: 84, dither: 'none', contrast: 16, threshold: 0.5, colorMode: 'mono' },
   emoji: { columns: 28, dither: 'none', contrast: 8, colorMode: 'source' },
   custom: { columns: 64, dither: 'none', contrast: 14 },
   illusion: { columns: 72, dither: 'bayer', contrast: 36, edge: 18 },

@@ -11,8 +11,10 @@ export const MESSAGE_TARGETS = {
 
 const MODE_GLYPHS: Record<GlyphMode, string> = {
   ascii: '⠀ .,:;irsXA253hMHGS#9B&@',
+  contour: '⠀ .-/|\\+#',
   blocks: '⠀ ░▒▓█',
   braille: '⠀⣿⣶⡿⠿',
+  halftone: '⠀ ·•●█',
   emoji: '▫️⚫🟤🟥🍊🟧🌕🟨🟩🌲🩵🟦🌊🟪🍇🩷🌸⬜☁️',
   custom: '⠀ .o+=#@',
   illusion: '⠀ ·:+x#█',

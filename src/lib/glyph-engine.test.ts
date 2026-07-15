@@ -49,4 +49,14 @@ describe('renderGlyphs', () => {
     const artwork = renderGlyphs(solidImage(16, 4, 255), settings({ mode: 'custom', columns: 8, customRamp: ' +#' }))
     expect(artwork.rows[0][0].char).toBe('#')
   })
+
+  it('falls back to density mapping for structure mode without a browser canvas', () => {
+    // buildGlyphAtlas needs a canvas; in the Node test environment it is
+    // unavailable, so structure mapping must degrade to density, not throw.
+    const light = renderGlyphs(solidImage(16, 4, 255), settings({ mode: 'ascii', columns: 8, mapping: 'structure' }))
+    const dark = renderGlyphs(solidImage(16, 4, 0), settings({ mode: 'ascii', columns: 8, mapping: 'structure' }))
+    expect(light.rows[0][0].char).toBe('@')
+    expect(dark.rows[0][0].char).toBe(' ')
+    expect(light.columns).toBe(8)
+  })
 })

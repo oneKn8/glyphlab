@@ -1,9 +1,14 @@
 import type { Dimensions, GlyphArtwork, GlyphCell, RenderSettings, Sample } from '../types'
+import { nearestInPalette, toPaletteEntry, type PaletteEntry } from '../color'
 import { adjustSamples, createSamples, makeArtwork } from '../sampling'
 import { ditherLuminance } from '../dither'
 import { getRamp } from './density'
 
-const EMOJI_PALETTE = [
+interface EmojiEntry extends PaletteEntry {
+  char: string
+}
+
+const EMOJI_SOURCE: Array<{ char: string; rgb: [number, number, number] }> = [
   { char: '⚫', rgb: [24, 24, 27] },
   { char: '🟤', rgb: [121, 85, 72] },
   { char: '🟥', rgb: [220, 38, 38] },
@@ -22,20 +27,15 @@ const EMOJI_PALETTE = [
   { char: '🌸', rgb: [251, 113, 133] },
   { char: '⬜', rgb: [244, 244, 245] },
   { char: '☁️', rgb: [212, 212, 216] },
-] as const
+]
+
+const EMOJI_PALETTE: EmojiEntry[] = EMOJI_SOURCE.map(({ char, rgb }) => ({
+  char,
+  ...toPaletteEntry(rgb[0], rgb[1], rgb[2]),
+}))
 
 function nearestEmoji(sample: Sample) {
-  let closest: (typeof EMOJI_PALETTE)[number] = EMOJI_PALETTE[0]
-  let distance = Number.POSITIVE_INFINITY
-  for (const emoji of EMOJI_PALETTE) {
-    const [r, g, b] = emoji.rgb
-    const nextDistance = 2 * (sample.r - r) ** 2 + 4 * (sample.g - g) ** 2 + 3 * (sample.b - b) ** 2
-    if (nextDistance < distance) {
-      closest = emoji
-      distance = nextDistance
-    }
-  }
-  return closest.char
+  return nearestInPalette({ r: sample.r, g: sample.g, b: sample.b }, EMOJI_PALETTE).char
 }
 
 export function renderEmoji(image: ImageData, settings: RenderSettings, dims: Dimensions): GlyphArtwork {

@@ -17,6 +17,20 @@ export {
   cssRgb,
   perceivedLuminance,
   cellColor,
+  rgbToOkLab,
+  okLabDistanceSq,
+  nearestInPalette,
+  nearestPaletteIndex,
+  nearestXterm256,
+  xterm256ToRgb,
+  resolvePalette,
+  ANSI_16,
+  XTERM_256,
+  PALETTES,
+  PALETTE_IDS,
+  type Rgb,
+  type OkLab,
+  type PaletteEntry,
 } from './color'
 
 export {

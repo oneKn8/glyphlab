@@ -6,8 +6,10 @@ import { SectionTitle } from './SectionTitle'
 
 const MODE_ICONS: Record<GlyphMode, typeof Braces> = {
   ascii: Braces,
+  contour: ScanLine,
   blocks: Blocks,
   braille: ScanLine,
+  halftone: Aperture,
   emoji: Sparkles,
   custom: WandSparkles,
   illusion: Aperture,

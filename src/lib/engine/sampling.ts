@@ -62,12 +62,77 @@ export function createSamples(image: ImageData, width: number, height: number, s
   )
 }
 
+// Histogram equalization on the luminance channel: build a 256-bin CDF and remap
+// so the tonal range is spread evenly. The mapping is monotonic non-decreasing,
+// so relative ordering of cell brightness is preserved. Applied before tone
+// controls when settings.autoLevels is on.
+export function equalizeLuminance(samples: Sample[][]): Sample[][] {
+  const histogram = new Array(256).fill(0)
+  let total = 0
+  for (const row of samples) {
+    for (const sample of row) {
+      const bin = Math.min(255, Math.max(0, Math.round(sample.luminance * 255)))
+      histogram[bin] += 1
+      total += 1
+    }
+  }
+  if (total === 0) return samples
+
+  const cdf = new Array(256)
+  let running = 0
+  let cdfMin = -1
+  for (let bin = 0; bin < 256; bin += 1) {
+    running += histogram[bin]
+    cdf[bin] = running
+    if (cdfMin < 0 && histogram[bin] > 0) cdfMin = running
+  }
+  const denominator = Math.max(1, total - cdfMin)
+  const lookup = cdf.map((value) => clamp((value - cdfMin) / denominator))
+
+  return samples.map((row) => row.map((sample) => {
+    const bin = Math.min(255, Math.max(0, Math.round(sample.luminance * 255)))
+    return { ...sample, luminance: lookup[bin] }
+  }))
+}
+
+export interface SobelCell {
+  magnitude: number
+  angle: number
+}
+
+// Sobel gradient field over a luminance grid. magnitude is the normalized
+// gradient strength (clamped to 0-1), angle is the gradient direction in radians
+// from atan2(gy, gx). Border cells report zero so callers can treat them as flat.
+export function sobelField(values: number[][]): SobelCell[][] {
+  const height = values.length
+  return values.map((row, y) => row.map((_, x): SobelCell => {
+    if (x === 0 || y === 0 || y === height - 1 || x === row.length - 1) {
+      return { magnitude: 0, angle: 0 }
+    }
+    const tl = values[y - 1][x - 1]
+    const tc = values[y - 1][x]
+    const tr = values[y - 1][x + 1]
+    const ml = values[y][x - 1]
+    const mr = values[y][x + 1]
+    const bl = values[y + 1][x - 1]
+    const bc = values[y + 1][x]
+    const br = values[y + 1][x + 1]
+    const gx = -tl + tr - 2 * ml + 2 * mr - bl + br
+    const gy = -tl - 2 * tc - tr + bl + 2 * bc + br
+    return {
+      magnitude: clamp(Math.hypot(gx, gy) / 4),
+      angle: Math.atan2(gy, gx),
+    }
+  }))
+}
+
 export function adjustSamples(samples: Sample[][], settings: RenderSettings) {
+  const source = settings.autoLevels ? equalizeLuminance(samples) : samples
   const saturation = settings.saturation / 100
   const contrast = 1 + settings.contrast / 60
   const brightness = settings.brightness / 100
   const gamma = Math.max(0.2, settings.gamma)
-  const adjusted = samples.map((row) => row.map((sample) => {
+  const adjusted = source.map((row) => row.map((sample) => {
     const gray = sample.luminance * 255
     const r = clamp((gray + (sample.r - gray) * saturation) / 255) * 255
     const g = clamp((gray + (sample.g - gray) * saturation) / 255) * 255
