@@ -28,7 +28,7 @@ function cellRgb(color: string): { r: number; g: number; b: number } {
   return { r: 255, g: 255, b: 255 }
 }
 
-function downloadBlob(blob: Blob, filename: string) {
+export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url

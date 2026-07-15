@@ -8,7 +8,14 @@ export type {
   Sample,
   Dimensions,
 } from './types'
-export { DEFAULT_SETTINGS } from './types'
+export {
+  COLOR_MODES,
+  DEFAULT_SETTINGS,
+  DITHER_MODES,
+  GLYPH_MODES,
+  MAPPING_MODES,
+  SUBCELL_MODES,
+} from './types'
 
 export {
   clamp,

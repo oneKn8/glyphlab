@@ -1,23 +1,34 @@
-export type GlyphMode =
-  | 'ascii'
-  | 'contour'
-  | 'blocks'
-  | 'braille'
-  | 'halftone'
-  | 'emoji'
-  | 'custom'
-  | 'illusion'
-export type DitherMode =
-  | 'none'
-  | 'bayer'
-  | 'floyd'
-  | 'atkinson'
-  | 'jarvis'
-  | 'stucki'
-  | 'sierra'
-  | 'burkes'
-  | 'bluenoise'
-export type ColorMode = 'mono' | 'source' | 'duotone' | 'palette'
+// Runtime arrays are the single source of truth; the unions derive from them so
+// enum whitelists elsewhere (url-codec, store) cannot silently drift.
+export const GLYPH_MODES = [
+  'ascii',
+  'contour',
+  'blocks',
+  'braille',
+  'halftone',
+  'emoji',
+  'custom',
+  'illusion',
+] as const
+export type GlyphMode = (typeof GLYPH_MODES)[number]
+export const DITHER_MODES = [
+  'none',
+  'bayer',
+  'floyd',
+  'atkinson',
+  'jarvis',
+  'stucki',
+  'sierra',
+  'burkes',
+  'bluenoise',
+] as const
+export type DitherMode = (typeof DITHER_MODES)[number]
+export const COLOR_MODES = ['mono', 'source', 'duotone', 'palette'] as const
+export type ColorMode = (typeof COLOR_MODES)[number]
+export const MAPPING_MODES = ['density', 'structure'] as const
+export type MappingMode = (typeof MAPPING_MODES)[number]
+export const SUBCELL_MODES = ['1x1', '2x2', '2x3'] as const
+export type SubcellMode = (typeof SUBCELL_MODES)[number]
 
 export interface RenderSettings {
   mode: GlyphMode
@@ -36,8 +47,8 @@ export interface RenderSettings {
   background: string
   // mapping = 'structure' is wired by the structural renderer stage; density is the
   // default. The remaining fields below drive subcell, auto-levels and palette color.
-  mapping: 'density' | 'structure'
-  subcell: '1x1' | '2x2' | '2x3'
+  mapping: MappingMode
+  subcell: SubcellMode
   autoLevels: boolean
   palette: string
 }
