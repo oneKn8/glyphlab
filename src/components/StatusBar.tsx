@@ -15,8 +15,8 @@ export function StatusBar({ onOpenAbout }: { onOpenAbout: () => void }) {
             <PanelTop aria-hidden="true" className="size-4" />
           </div>
           <div>
-            <p className="text-sm font-bold">GlyphLab</p>
-            <p className="font-mono text-[10px] text-zinc-500">IMAGE TO CHARACTER SIGNAL</p>
+            <p className="text-sm font-bold tracking-tight">GlyphLab</p>
+            <p className="font-mono text-[10px] tracking-[0.14em] text-zinc-500">IMAGE TO CHARACTER SIGNAL</p>
           </div>
         </div>
 
@@ -36,7 +36,7 @@ export function StatusBar({ onOpenAbout }: { onOpenAbout: () => void }) {
         </div>
       </div>
       <p className="flex items-center gap-2 border-t border-zinc-900 px-4 py-1.5 text-xs text-zinc-400 sm:px-6" role="status" aria-live="polite">
-        <span className="size-1.5 shrink-0 rounded-full bg-amber-400" />
+        <span aria-hidden="true" className="size-1.5 shrink-0 bg-amber-400" />
         <span className="truncate">{state.status}</span>
         <span className="ml-auto hidden shrink-0 text-zinc-600 sm:inline">Private by design · nothing is uploaded</span>
       </p>

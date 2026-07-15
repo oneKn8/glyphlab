@@ -5,7 +5,7 @@ export function SectionTitle({ icon: Icon, children }: {
   children: ReactNode
 }) {
   return (
-    <h2 className="flex items-center gap-2 text-xs font-semibold uppercase text-zinc-500">
+    <h2 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
       <Icon aria-hidden="true" className="size-3.5" />
       {children}
     </h2>

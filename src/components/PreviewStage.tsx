@@ -95,7 +95,7 @@ export function PreviewStage() {
   const hasObjectPreview = (source?.kind === 'still' || source?.kind === 'animation') && !!source.previewUrl
 
   return (
-    <section className="min-w-0 border-b border-zinc-800 bg-zinc-950 xl:border-b-0">
+    <section className="flex min-w-0 flex-col border-b border-zinc-800 bg-zinc-950 xl:h-full xl:min-h-0 xl:border-b-0">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 px-4 py-3 sm:px-6">
         <div className="min-w-0">
           <h1 className="text-balance text-sm font-bold">Signal preview</h1>
@@ -125,7 +125,7 @@ export function PreviewStage() {
 
       {source?.kind === 'animation' && <TransportBar />}
 
-      <div className="checkerboard grid min-h-[440px] place-items-center overflow-auto p-4 sm:p-8 xl:min-h-[calc(100dvh-125px)]">
+      <div className="checkerboard pane-scroll grid min-h-[440px] place-items-center overflow-auto p-4 sm:p-8 xl:min-h-0 xl:flex-1">
         {!source ? (
           <div className="max-w-sm border border-zinc-800 bg-zinc-950 p-8 text-center">
             <FileImage aria-hidden="true" className="mx-auto size-8 text-zinc-600" />

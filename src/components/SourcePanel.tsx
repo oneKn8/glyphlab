@@ -50,7 +50,7 @@ export function SourcePanel() {
   const cameraActive = source?.kind === 'live' && cameraState === 'active'
 
   return (
-    <aside className="border-b border-zinc-800 p-4 sm:p-6 xl:border-b-0 xl:border-r">
+    <aside className="pane-scroll relative border-b border-zinc-800 p-4 sm:p-6 xl:h-full xl:overflow-y-auto xl:border-b-0 xl:border-r">
       <SectionTitle icon={ImageIcon}>Source</SectionTitle>
       <div
         className={cn(

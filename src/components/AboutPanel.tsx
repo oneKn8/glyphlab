@@ -47,7 +47,7 @@ export function AboutPanel({ open, onClose }: { open: boolean; onClose: () => vo
         </button>
       </div>
 
-      <div className="max-h-[70vh] space-y-6 overflow-y-auto px-5 py-5 text-sm leading-6">
+      <div className="pane-scroll max-h-[70vh] space-y-6 overflow-y-auto px-5 py-5 text-sm leading-6">
         <section>
           <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Private by design</h3>
           <p className="mt-2 text-pretty text-zinc-300">

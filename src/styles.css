@@ -48,28 +48,29 @@ input[type="checkbox"]:not(:disabled) {
   background-color: #18181b;
 }
 
+/* Square thumb on a hairline track: the slider follows the same rectilinear
+   language as every other control instead of the default rounded knob. */
 .range {
   appearance: none;
-  height: 3px;
-  border-radius: 999px;
+  height: 2px;
   background: #3f3f46;
 }
 
 .range::-webkit-slider-thumb {
   appearance: none;
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   border: 3px solid #0c0d0d;
-  border-radius: 999px;
+  border-radius: 0;
   background: #fbbf24;
   box-shadow: 0 0 0 1px #fbbf24;
 }
 
 .range::-moz-range-thumb {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border: 3px solid #0c0d0d;
-  border-radius: 999px;
+  border-radius: 0;
   background: #fbbf24;
   box-shadow: 0 0 0 1px #fbbf24;
 }
@@ -77,6 +78,31 @@ input[type="checkbox"]:not(:disabled) {
 .range:focus-visible {
   outline: 2px solid #fbbf24;
   outline-offset: 5px;
+}
+
+/* Thin, square-cornered scrollbars for the independently scrolling studio
+   panes, so the chrome matches the near-black rectilinear surfaces. */
+.pane-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #27272a transparent;
+}
+
+.pane-scroll::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+
+.pane-scroll::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border: 3px solid #0c0d0d;
+}
+
+.pane-scroll::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}
+
+.pane-scroll::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .glyph-row {

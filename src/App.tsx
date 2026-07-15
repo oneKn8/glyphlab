@@ -15,12 +15,15 @@ function Workbench() {
   const [aboutOpen, setAboutOpen] = useState(false)
 
   return (
-    <div className="min-h-dvh bg-[#0c0d0d] text-zinc-100" onPaste={handlePaste}>
+    <div
+      className="flex min-h-dvh flex-col bg-[#0c0d0d] text-zinc-100 xl:h-dvh xl:min-h-0 xl:overflow-hidden"
+      onPaste={handlePaste}
+    >
       <StatusBar onOpenAbout={() => setAboutOpen(true)} />
-      <main className="mx-auto grid max-w-[1800px] grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)_340px]">
+      <main className="mx-auto grid w-full max-w-[1800px] flex-1 grid-cols-1 xl:min-h-0 xl:grid-cols-[280px_minmax(0,1fr)_340px] xl:grid-rows-1">
         <SourcePanel />
         <PreviewStage />
-        <aside className="border-zinc-800 bg-[#0c0d0d] p-4 sm:p-6 xl:border-l">
+        <aside className="pane-scroll relative border-zinc-800 bg-[#0c0d0d] p-4 sm:p-6 xl:h-full xl:overflow-y-auto xl:border-l">
           <TreatmentPanel />
           <StyleGallery />
           <PresetsPanel />
