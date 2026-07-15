@@ -83,3 +83,22 @@ input[type="checkbox"]:not(:disabled) {
   height: 1em;
   white-space: pre;
 }
+
+.about-dialog::backdrop {
+  background: rgba(6, 7, 7, 0.72);
+}
+
+.about-dialog[open] {
+  animation: dialog-in 120ms ease-out;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

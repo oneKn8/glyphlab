@@ -1,25 +1,39 @@
-import { Check, ChevronDown, CircleAlert, MessageCircle, SlidersHorizontal } from 'lucide-react'
+import { Check, CircleAlert, MessageCircle, SlidersHorizontal } from 'lucide-react'
 import { cn } from '../lib/cn'
 import type { DitherMode, RenderSettings } from '../lib/glyph-engine'
+import { PALETTE_IDS } from '../lib/glyph-engine'
 import { MESSAGE_TARGETS, type MessageTarget } from '../lib/message-safe'
+import { LIVE_COLUMN_CAP } from '../lib/sources/camera'
 import { useStore } from '../state/store'
 import { RangeControl } from './RangeControl'
 import { SectionTitle } from './SectionTitle'
+import { SelectField } from './Field'
+
+const PALETTE_LABELS: Record<string, string> = {
+  terminal16: 'Terminal 16',
+  xterm256: 'xterm 256',
+  gameboy: 'Game Boy',
+  cga16: 'CGA 16',
+  popart: 'Pop art',
+}
 
 export function TreatmentPanel() {
   const { state, update, applyMessageTarget, messageFit } = useStore()
-  const { settings, messageTarget } = state
+  const { settings, messageTarget, source } = state
+
+  const supportsMapping = settings.mode === 'ascii' || settings.mode === 'custom'
+  const columnMax = settings.mode === 'emoji' ? 52 : source?.kind === 'live' ? LIVE_COLUMN_CAP : 160
 
   return (
     <>
       <SectionTitle icon={SlidersHorizontal}>Treatment</SectionTitle>
       <div className="mt-4 space-y-5">
-        <RangeControl id="columns" label="Resolution" value={settings.columns} min={8} max={settings.mode === 'emoji' ? 52 : 140} suffix=" col" onChange={(value) => update('columns', value)} />
+        <RangeControl id="columns" label="Resolution" value={settings.columns} min={8} max={columnMax} suffix=" col" onChange={(value) => update('columns', value)} />
         <RangeControl id="contrast" label="Contrast" value={settings.contrast} min={-50} max={80} suffix="%" onChange={(value) => update('contrast', value)} />
         <RangeControl id="brightness" label="Exposure" value={settings.brightness} min={-50} max={50} suffix="%" onChange={(value) => update('brightness', value)} />
         <RangeControl id="gamma" label="Gamma" value={settings.gamma} min={0.4} max={2.2} step={0.1} onChange={(value) => update('gamma', value)} />
         <RangeControl id="edge" label="Edge signal" value={settings.edge} min={0} max={100} suffix="%" onChange={(value) => update('edge', value)} />
-        {settings.mode === 'braille' && (
+        {(settings.mode === 'braille' || settings.mode === 'halftone') && (
           <RangeControl id="threshold" label="Dot threshold" value={Math.round(settings.threshold * 100)} min={10} max={90} suffix="%" onChange={(value) => update('threshold', value / 100)} />
         )}
         {settings.colorMode === 'source' && (
@@ -27,12 +41,42 @@ export function TreatmentPanel() {
         )}
       </div>
 
+      {supportsMapping && (
+        <div className="mt-6">
+          <span className="text-xs font-medium text-zinc-300">Mapping</span>
+          <div className="mt-2 flex border border-zinc-800 p-0.5" role="group" aria-label="Glyph mapping">
+            {(['density', 'structure'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={cn('flex-1 px-3 py-1.5 text-[11px] font-semibold capitalize focus-visible:outline-2 focus-visible:outline-amber-400', settings.mapping === option ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-400')}
+                aria-pressed={settings.mapping === option}
+                onClick={() => update('mapping', option)}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[10px] text-zinc-600">Structure matches glyph shapes to local detail, not just tone.</p>
+        </div>
+      )}
+
+      {settings.mode === 'blocks' && (
+        <div className="mt-6">
+          <SelectField id="subcell" label="Detail" value={settings.subcell} onChange={(value) => update('subcell', value as RenderSettings['subcell'])}>
+            <option value="1x1">1x1 · single cell</option>
+            <option value="2x2">2x2 · quadrant blocks</option>
+            <option value="2x3">2x3 · sextant blocks</option>
+          </SelectField>
+        </div>
+      )}
+
       {settings.mode === 'custom' && (
         <div className="mt-6">
           <label htmlFor="custom-ramp" className="text-xs font-medium text-zinc-300">Glyph ramp · dark to light</label>
           <input
             id="custom-ramp"
-            className="mt-2 w-full border border-zinc-700 bg-zinc-900 px-3 py-2 font-mono text-sm text-zinc-100 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30"
+            className="mt-2 w-full border border-zinc-700 bg-zinc-900 px-3 py-2 font-mono text-sm text-zinc-100 outline-none focus-visible:border-amber-400 focus-visible:ring-2 focus-visible:ring-amber-400/30"
             value={settings.customRamp}
             onChange={(event) => update('customRamp', event.target.value)}
             spellCheck="false"
@@ -41,43 +85,67 @@ export function TreatmentPanel() {
       )}
 
       <div className="mt-7 grid grid-cols-2 gap-3">
-        <label className="text-xs font-medium text-zinc-300">
-          Dither
-          <span className="relative mt-2 block">
-            <select className="w-full appearance-none border border-zinc-700 bg-zinc-900 px-3 py-2 pr-8 text-xs outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30" value={settings.dither} onChange={(event) => update('dither', event.target.value as DitherMode)}>
-              <option value="none">None</option>
-              <option value="bayer">Bayer 4×4</option>
-              <option value="floyd">Floyd–Steinberg</option>
-            </select>
-            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2.5 top-2.5 size-3.5 text-zinc-500" />
-          </span>
+        <SelectField id="dither" label="Dither" value={settings.dither} onChange={(value) => update('dither', value as DitherMode)}>
+          <optgroup label="Ordered">
+            <option value="none">None</option>
+            <option value="bayer">Bayer 4x4</option>
+            <option value="bluenoise">Blue noise</option>
+          </optgroup>
+          <optgroup label="Error diffusion">
+            <option value="floyd">Floyd-Steinberg</option>
+            <option value="atkinson">Atkinson</option>
+            <option value="jarvis">Jarvis</option>
+            <option value="stucki">Stucki</option>
+            <option value="sierra">Sierra</option>
+            <option value="burkes">Burkes</option>
+          </optgroup>
+        </SelectField>
+        <SelectField id="color" label="Color" value={settings.colorMode} disabled={settings.mode === 'emoji'} onChange={(value) => update('colorMode', value as RenderSettings['colorMode'])}>
+          <option value="mono">Mono</option>
+          <option value="source">Source</option>
+          <option value="duotone">Duotone</option>
+          <option value="palette">Palette</option>
+        </SelectField>
+      </div>
+
+      {settings.colorMode === 'palette' && settings.mode !== 'emoji' && (
+        <div className="mt-4">
+          <SelectField id="palette" label="Palette" value={settings.palette} onChange={(value) => update('palette', value)}>
+            {PALETTE_IDS.map((id) => <option key={id} value={id}>{PALETTE_LABELS[id] ?? id}</option>)}
+          </SelectField>
+        </div>
+      )}
+
+      {(settings.colorMode === 'duotone' || settings.mode === 'illusion' || settings.mode === 'halftone' || settings.mode === 'contour') && (
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <label htmlFor="fg" className="text-xs font-medium text-zinc-300">
+            Foreground
+            <input id="fg" type="color" className="mt-2 h-9 w-full cursor-pointer border border-zinc-700 bg-zinc-900" value={settings.foreground} onChange={(event) => update('foreground', event.target.value)} />
+          </label>
+          <label htmlFor="bg" className="text-xs font-medium text-zinc-300">
+            Background
+            <input id="bg" type="color" className="mt-2 h-9 w-full cursor-pointer border border-zinc-700 bg-zinc-900" value={settings.background} onChange={(event) => update('background', event.target.value)} />
+          </label>
+        </div>
+      )}
+
+      <div className="mt-4 space-y-2">
+        <label className="flex items-center justify-between gap-4 border border-zinc-800 px-3 py-2.5 text-xs text-zinc-300">
+          Auto levels
+          <input className="size-4 accent-amber-400" type="checkbox" checked={settings.autoLevels} onChange={(event) => update('autoLevels', event.target.checked)} />
         </label>
-        <label className="text-xs font-medium text-zinc-300">
-          Color
-          <span className="relative mt-2 block">
-            <select className="w-full appearance-none border border-zinc-700 bg-zinc-900 px-3 py-2 pr-8 text-xs outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30" value={settings.colorMode} onChange={(event) => update('colorMode', event.target.value as RenderSettings['colorMode'])} disabled={settings.mode === 'emoji'}>
-              <option value="mono">Mono</option>
-              <option value="source">Source</option>
-              <option value="duotone">Duotone</option>
-            </select>
-            <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2.5 top-2.5 size-3.5 text-zinc-500" />
-          </span>
+        <label className="flex items-center justify-between gap-4 border border-zinc-800 px-3 py-2.5 text-xs text-zinc-300">
+          Invert density
+          <input className="size-4 accent-amber-400" type="checkbox" checked={settings.invert} onChange={(event) => update('invert', event.target.checked)} />
         </label>
       </div>
 
-      <label className="mt-4 flex items-center justify-between gap-4 border border-zinc-800 px-3 py-2.5 text-xs text-zinc-300">
-        Invert density
-        <input className="size-4 accent-amber-400" type="checkbox" checked={settings.invert} onChange={(event) => update('invert', event.target.checked)} />
-      </label>
-
       <div className="mt-8 border-t border-zinc-800 pt-6">
         <SectionTitle icon={MessageCircle}>Paste target</SectionTitle>
-        <label htmlFor="message-target" className="sr-only">Message target</label>
-        <div className="relative mt-3">
-          <select id="message-target" className="w-full appearance-none border border-zinc-700 bg-zinc-900 px-3 py-2.5 pr-9 text-xs outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30" value={messageTarget} onChange={(event) => applyMessageTarget(event.target.value as MessageTarget)}>
+        <div className="mt-3">
+          <SelectField id="message-target" label="Screen width" value={messageTarget} onChange={(value) => applyMessageTarget(value as MessageTarget)}>
             {Object.entries(MESSAGE_TARGETS).map(([id, target]) => <option key={id} value={id}>{target.label}</option>)}
-          </select>
-          <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-3.5 text-zinc-500" />
+          </SelectField>
         </div>
         {messageTarget !== 'off' && messageFit && (
           <div className={cn('mt-3 flex gap-2 border px-3 py-2.5 text-[11px]', messageFit.fits ? 'border-emerald-900 bg-emerald-950/30 text-emerald-400' : 'border-amber-800 bg-amber-950/30 text-amber-300')}>
@@ -87,7 +155,10 @@ export function TreatmentPanel() {
             </p>
           </div>
         )}
-        <p className="mt-2 text-pretty text-[10px] leading-4 text-zinc-600">Text fit is estimated. Copy Image is the pixel-perfect choice across Apple devices.</p>
+        <p className="mt-2 text-pretty text-[10px] leading-4 text-zinc-600">
+          Text fit is estimated. Copy Image is the pixel-perfect choice across Apple devices.
+          {source?.kind === 'animation' && ' On animations this targets the current frame’s text export.'}
+        </p>
       </div>
     </>
   )

@@ -5,40 +5,56 @@ import {
   type GlyphMode,
   type RenderSettings,
 } from '../lib/glyph-engine'
-import {
-  columnsForMessageTarget,
-  estimateMessageFit,
-  MESSAGE_TARGETS,
-  type MessageTarget,
-} from '../lib/message-safe'
-import { makeDemo, type SourceImage } from '../lib/sources/still'
+import { estimateMessageFit, type MessageTarget } from '../lib/message-safe'
+import type { CameraState } from '../lib/sources/camera'
+import type { FidelityResult } from '../lib/fidelity'
+import type { SettingsPatch, StylePreset } from '../lib/presets'
 
 export type PreviewMode = 'art' | 'source'
 
 export type DemoKind = 'face' | 'landscape' | 'orb'
 
+// A source slot is one of three shapes. Still and animation carry pixel data and
+// a preview URL; live carries no stored pixels (frames arrive from the camera
+// manager and never leave the device).
+export type SourceSlot =
+  | {
+      kind: 'still'
+      name: string
+      imageData: ImageData
+      previewUrl: string
+      width: number
+      height: number
+    }
+  | {
+      kind: 'animation'
+      name: string
+      frames: ImageData[]
+      durations: number[]
+      previewUrl: string
+      width: number
+      height: number
+    }
+  | {
+      kind: 'live'
+      name: string
+      width: number
+      height: number
+    }
+
 export const MODES: Array<{ id: GlyphMode; label: string; short: string }> = [
   { id: 'ascii', label: 'ASCII', short: 'Classic density ramp' },
-  { id: 'blocks', label: 'Blocks', short: 'Unicode shades' },
-  { id: 'braille', label: 'Braille', short: '2×4 micro-pixels' },
-  { id: 'emoji', label: 'Emoji', short: 'Color mosaic' },
+  { id: 'contour', label: 'Contour', short: 'Edge-directed line art' },
+  { id: 'blocks', label: 'Blocks', short: 'Unicode shade cells' },
+  { id: 'braille', label: 'Braille', short: '2x4 micro-pixels' },
+  { id: 'halftone', label: 'Halftone', short: 'Print dot screen' },
+  { id: 'emoji', label: 'Emoji', short: 'Color tile mosaic' },
   { id: 'custom', label: 'Custom', short: 'Your glyph ramp' },
   { id: 'illusion', label: 'Illusion', short: 'Squint to reveal' },
 ]
 
-export const MODE_DEFAULTS: Record<GlyphMode, Partial<RenderSettings>> = {
-  ascii: { columns: 72, dither: 'none', contrast: 12, threshold: 0.5 },
-  contour: { columns: 88, dither: 'none', contrast: 22, edge: 30, threshold: 0.35 },
-  blocks: { columns: 64, dither: 'bayer', contrast: 18, threshold: 0.5 },
-  braille: { columns: 64, dither: 'floyd', contrast: 20, threshold: 0.5 },
-  halftone: { columns: 84, dither: 'none', contrast: 16, threshold: 0.5, colorMode: 'mono' },
-  emoji: { columns: 28, dither: 'none', contrast: 8, colorMode: 'source' },
-  custom: { columns: 64, dither: 'none', contrast: 14 },
-  illusion: { columns: 72, dither: 'bayer', contrast: 36, edge: 18 },
-}
-
 export interface StoreState {
-  source: SourceImage | null
+  source: SourceSlot | null
   settings: RenderSettings
   messageTarget: MessageTarget
   dragActive: boolean
@@ -46,24 +62,39 @@ export interface StoreState {
   actionError: string
   status: string
   previewMode: PreviewMode
+  // Motion playback.
+  frameIndex: number
+  playing: boolean
+  loop: boolean
+  fps: number
+  // Live camera.
+  cameraState: CameraState
+  // A non-empty label marks a long-running op (video decode, motion export).
+  busy: string
+  // History button enablement, mirrored out of the imperative history store.
+  canUndo: boolean
+  canRedo: boolean
 }
 
 export type StoreAction =
-  | { type: 'updateSetting'; patch: Partial<RenderSettings> }
-  | { type: 'changeMode'; mode: GlyphMode }
-  | { type: 'applyMessageTarget'; target: MessageTarget }
+  | { type: 'commitSettings'; settings: RenderSettings; canUndo: boolean; canRedo: boolean; status?: string }
+  | { type: 'setMessageTarget'; target: MessageTarget }
   | { type: 'setDragActive'; value: boolean }
   | { type: 'setPreviewMode'; mode: PreviewMode }
   | { type: 'setStatus'; message: string }
   | { type: 'setActionError'; message: string }
-  | { type: 'loadStart' }
-  | { type: 'fileLoaded'; source: SourceImage }
-  | { type: 'loadError'; message: string }
-  | { type: 'demoLoaded'; source: SourceImage; status: string }
+  | { type: 'setSourceError'; message: string }
+  | { type: 'setBusy'; label: string }
+  | { type: 'setSource'; source: SourceSlot; status: string; fps: number }
+  | { type: 'setFrameIndex'; index: number }
+  | { type: 'setPlaying'; value: boolean }
+  | { type: 'setLoop'; value: boolean }
+  | { type: 'setCameraState'; state: CameraState }
+  | { type: 'setLiveDimensions'; width: number; height: number }
 
 export function createInitialState(): StoreState {
   return {
-    source: makeDemo('face'),
+    source: null,
     settings: DEFAULT_SETTINGS,
     messageTarget: 'off',
     dragActive: false,
@@ -71,34 +102,29 @@ export function createInitialState(): StoreState {
     actionError: '',
     status: 'Ready',
     previewMode: 'art',
+    frameIndex: 0,
+    playing: false,
+    loop: true,
+    fps: 0,
+    cameraState: 'idle',
+    busy: '',
+    canUndo: false,
+    canRedo: false,
   }
 }
 
 export function storeReducer(state: StoreState, action: StoreAction): StoreState {
   switch (action.type) {
-    case 'updateSetting':
-      return { ...state, settings: { ...state.settings, ...action.patch } }
-    case 'changeMode': {
-      const label = MODES.find((item) => item.id === action.mode)?.label
+    case 'commitSettings':
       return {
         ...state,
-        settings: { ...state.settings, ...MODE_DEFAULTS[action.mode], mode: action.mode },
-        messageTarget: 'off',
-        status: `${label} renderer selected`,
+        settings: action.settings,
+        canUndo: action.canUndo,
+        canRedo: action.canRedo,
+        status: action.status ?? state.status,
       }
-    }
-    case 'applyMessageTarget': {
-      const columns = columnsForMessageTarget(state.settings.mode, action.target, state.settings.customRamp)
-      const settings = columns ? { ...state.settings, columns } : state.settings
-      return {
-        ...state,
-        messageTarget: action.target,
-        settings,
-        status: action.target === 'off'
-          ? 'Flexible screen target'
-          : `${MESSAGE_TARGETS[action.target].label} safe width applied`,
-      }
-    }
+    case 'setMessageTarget':
+      return { ...state, messageTarget: action.target }
     case 'setDragActive':
       return { ...state, dragActive: action.value }
     case 'setPreviewMode':
@@ -107,14 +133,35 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
       return { ...state, status: action.message }
     case 'setActionError':
       return { ...state, actionError: action.message }
-    case 'loadStart':
-      return { ...state, sourceError: '', status: 'Opening image…' }
-    case 'fileLoaded':
-      return { ...state, source: action.source, previewMode: 'art', status: 'Image rendered locally' }
-    case 'loadError':
-      return { ...state, sourceError: action.message, status: 'Image failed to open' }
-    case 'demoLoaded':
-      return { ...state, source: action.source, status: action.status }
+    case 'setSourceError':
+      return { ...state, sourceError: action.message, status: action.message ? 'Source failed to open' : state.status }
+    case 'setBusy':
+      return { ...state, busy: action.label }
+    case 'setSource':
+      return {
+        ...state,
+        source: action.source,
+        previewMode: 'art',
+        frameIndex: 0,
+        playing: action.source.kind === 'animation',
+        fps: action.fps,
+        sourceError: '',
+        actionError: '',
+        messageTarget: 'off',
+        status: action.status,
+      }
+    case 'setFrameIndex':
+      return { ...state, frameIndex: action.index }
+    case 'setPlaying':
+      return { ...state, playing: action.value }
+    case 'setLoop':
+      return { ...state, loop: action.value }
+    case 'setCameraState':
+      return { ...state, cameraState: action.state }
+    case 'setLiveDimensions':
+      if (state.source?.kind !== 'live') return state
+      if (state.source.width === action.width && state.source.height === action.height) return state
+      return { ...state, source: { ...state.source, width: action.width, height: action.height } }
     default:
       return state
   }
@@ -123,17 +170,49 @@ export function storeReducer(state: StoreState, action: StoreAction): StoreState
 export interface StoreValue {
   state: StoreState
   fileInputRef: RefObject<HTMLInputElement | null>
+  // The artwork for the currently displayed frame (still, current animation
+  // frame, or the latest live snapshot), rendered at the deferred settings.
   artwork: GlyphArtwork | null
+  fidelity: FidelityResult | null
   messageFit: ReturnType<typeof estimateMessageFit> | null
   outputText: string
+  // Low-column source image used for gallery thumbnails; changes only when the
+  // source changes, not on every slider move.
+  galleryImage: ImageData | null
+  // Latest live camera frame, for the preview render loop (ref, not state, so
+  // it does not trigger re-renders at frame rate).
+  cameraFrameRef: RefObject<ImageData | null>
+  frameCount: number
   update: <K extends keyof RenderSettings>(key: K, value: RenderSettings[K]) => void
+  patchSettings: (patch: SettingsPatch, status: string) => void
   changeMode: (mode: GlyphMode) => void
   applyMessageTarget: (target: MessageTarget) => void
   setDragActive: (value: boolean) => void
   setPreviewMode: (mode: PreviewMode) => void
   loadFile: (file?: File) => Promise<void>
+  loadVideo: (file?: File) => Promise<void>
+  loadBanner: (text: string) => void
   loadDemo: (kind: DemoKind) => void
+  startCamera: () => Promise<void>
+  stopCamera: () => void
+  // Transport.
+  setFrameIndex: (index: number) => void
+  togglePlay: () => void
+  setLoop: (value: boolean) => void
+  step: (delta: number) => void
+  // History.
+  undo: () => void
+  redo: () => void
+  // Studio.
+  applyStyle: (style: StylePreset) => void
+  savePresetAs: (name: string) => boolean
+  applyPreset: (name: string) => void
+  removePreset: (name: string) => void
+  presetsVersion: number
+  copyShareLink: () => Promise<void>
+  // Exports.
   withArtwork: (action: (artwork: GlyphArtwork) => void | Promise<void>, success: string) => Promise<void>
+  renderAllFrames: () => Promise<{ frames: GlyphArtwork[]; durations: number[] } | null>
   handlePaste: (event: ClipboardEvent<HTMLDivElement>) => void
   handleDrop: (event: DragEvent<HTMLDivElement>) => void
 }

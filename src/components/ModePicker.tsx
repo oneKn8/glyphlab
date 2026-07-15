@@ -1,4 +1,15 @@
-import { Aperture, Blocks, Braces, Check, ScanLine, Sparkles, WandSparkles } from 'lucide-react'
+import {
+  Aperture,
+  Blocks,
+  Braces,
+  Check,
+  CircleDot,
+  Grip,
+  Languages,
+  Sparkles,
+  Spline,
+  WandSparkles,
+} from 'lucide-react'
 import { cn } from '../lib/cn'
 import type { GlyphMode } from '../lib/glyph-engine'
 import { MODES, useStore } from '../state/store'
@@ -6,10 +17,10 @@ import { SectionTitle } from './SectionTitle'
 
 const MODE_ICONS: Record<GlyphMode, typeof Braces> = {
   ascii: Braces,
-  contour: ScanLine,
+  contour: Spline,
   blocks: Blocks,
-  braille: ScanLine,
-  halftone: Aperture,
+  braille: Grip,
+  halftone: CircleDot,
   emoji: Sparkles,
   custom: WandSparkles,
   illusion: Aperture,
@@ -19,9 +30,9 @@ export function ModePicker() {
   const { state, changeMode } = useStore()
   return (
     <div className="mt-7">
-      <SectionTitle icon={Braces}>Render language</SectionTitle>
+      <SectionTitle icon={Languages}>Render language</SectionTitle>
       <div className="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-1" role="radiogroup" aria-label="Render language">
-        {MODES.map((mode) => {
+        {MODES.map((mode, index) => {
           const Icon = MODE_ICONS[mode.id]
           const selected = state.settings.mode === mode.id
           return (
@@ -41,11 +52,15 @@ export function ModePicker() {
                 onChange={() => changeMode(mode.id)}
               />
               <Icon aria-hidden="true" className="size-4 shrink-0" />
-              <span className="min-w-0">
+              <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-bold">{mode.label}</span>
                 <span className={cn('hidden truncate text-[10px] xl:block', selected ? 'text-zinc-800' : 'text-zinc-500')}>{mode.short}</span>
               </span>
-              {selected && <Check aria-hidden="true" className="ml-auto hidden size-3.5 xl:block" />}
+              {selected ? (
+                <Check aria-hidden="true" className="ml-auto hidden size-3.5 xl:block" />
+              ) : (
+                <kbd className="ml-auto hidden border border-zinc-800 px-1 font-mono text-[9px] text-zinc-600 xl:block" aria-hidden="true">{index + 1}</kbd>
+              )}
             </label>
           )
         })}
