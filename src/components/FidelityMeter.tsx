@@ -8,14 +8,18 @@ const BASE_EXPLANATION =
   'Fidelity is how closely each rendered cell’s brightness tracks the source at the same grid. 100 means tone follows the source; low means the art keeps little of the original tone. It measures tone, not likeness.'
 
 export function FidelityMeter() {
-  const { fidelity, state } = useStore()
+  const { artwork, fidelity, state } = useStore()
   if (!fidelity) return null
 
-  const explanation = state.settings.mode === 'emoji'
-    ? `${BASE_EXPLANATION} In Emoji mode the colored tiles carry hue as well as tone, so treat this as a rough guide.`
-    : fidelity.meaningful
-      ? BASE_EXPLANATION
-      : `${BASE_EXPLANATION} This source is nearly flat, so the number is a defined convention rather than a real measurement.`
+  // Colored-tile modes carry hue the tone score cannot see; derive craft from
+  // the artwork (what the score was computed on), not the live mode selection.
+  const explanation = artwork?.craft
+    ? `${BASE_EXPLANATION} Craft tiles quantize hue to the ${artwork.craft.craft === 'mc' ? 'block' : 'physical'} palette, which tone alone cannot measure, so treat this as a rough guide.`
+    : state.settings.mode === 'emoji'
+      ? `${BASE_EXPLANATION} In Emoji mode the colored tiles carry hue as well as tone, so treat this as a rough guide.`
+      : fidelity.meaningful
+        ? BASE_EXPLANATION
+        : `${BASE_EXPLANATION} This source is nearly flat, so the number is a defined convention rather than a real measurement.`
 
   return (
     <div

@@ -1,6 +1,6 @@
 # GlyphLab product and technical specification
 
-Status: implemented P0/P1/P2 browser studio, July 15, 2026.
+Status: implemented browser studio, including the craft-renderer and glyph-movie round, July 15, 2026.
 
 ## 1. Product thesis
 
@@ -12,7 +12,9 @@ The defining promise is: **private input, live transformation, honest output fid
 
 ### Goals
 
-- Turn a still, an animation, a video, a live camera feed, or typed text into recognizable ASCII, contour, Unicode shade, Braille, halftone, emoji, custom-character, or optical-dither artwork in under one interaction cycle.
+- Turn a still, an animation, a video, a live camera feed, or typed text into recognizable ASCII, contour, Unicode shade, Braille, halftone, terminal-pixel, emoji, custom-character, or optical-dither artwork in under one interaction cycle.
+- Turn a source into a buildable craft object - LEGO plate mosaic, Perler beads, cross-stitch, knitting chart, or Minecraft blocks - with a verified physical palette, a printable pattern chart, a bill of materials, and true physical dimensions.
+- Export any animation as a self-playing terminal script, an asciinema `.cast` recording, or a single-file HTML player, in addition to WebM and GIF.
 - Keep all pixel data local to the browser.
 - Make every advertised mode algorithmically distinct.
 - Share one source and tone state across modes, and one tone pipeline across every frame of an animation.
@@ -36,14 +38,14 @@ The defining promise is: **private input, live transformation, honest output fid
 3. Stills are validated, decoded with EXIF orientation, and capped at 1,400 px on the longest side. Animation and video frames pass through the same cap, one frame at a time.
 4. ASCII renders by default. The user changes render language without re-importing, and each mode restores the last settings it was used with.
 5. Shared controls update exposure, contrast, gamma, edge signal, resolution, dither, auto-levels, color, and inversion, applied identically to every frame.
-6. Mode-specific controls appear only where meaningful: block subcell detail, ASCII/Custom structure mapping, Braille threshold, custom ramp, palette selection, source-color saturation.
+6. Mode-specific controls appear only where meaningful: block subcell detail, ASCII/Custom structure mapping, Braille threshold, custom ramp, palette selection, source-color saturation, and the cross-stitch aida count. Craft modes add a bill-of-materials panel and physical-size readout.
 7. For animation, a transport plays, loops, scrubs, and steps the timeline; the fidelity meter and every export reflect the current frame.
 8. The user optionally chooses an iPhone Messages target, applies a style from the gallery, saves a named preset, or copies a settings share link.
-9. The user copies editable text, rich HTML, or a pixel-exact PNG; downloads TXT/PNG/SVG/ANSI/HTML/Markdown; or, for animation, exports a WebM or an animated GIF.
+9. The user copies editable text, rich HTML, or a pixel-exact PNG; downloads TXT/PNG/SVG/ANSI/HTML/Markdown; for a craft mode, downloads a pattern chart (HTML or SVG), a BrickLink XML (LEGO), or an `.mcfunction` (Minecraft); or, for animation, exports a WebM, an animated GIF, or a glyph movie (terminal script, asciinema cast, or HTML player).
 
 ## 4. Render languages
 
-Eight modes share the pipeline. Blocks gains a Detail selector; ASCII and Custom gain a Mapping toggle.
+Fourteen modes share the pipeline, grouped in the picker as Text signal, Block signal, and Craft patterns. Blocks gains a Detail selector; ASCII and Custom gain a Mapping toggle; Cross-stitch gains an aida-count selector.
 
 | Mode | Cell model | Mapping | Default |
 | --- | --- | --- | --- |
@@ -52,9 +54,27 @@ Eight modes share the pipeline. Blocks gains a Detail selector; ASCII and Custom
 | Blocks | one sample per cell, or a subcell grid | Unicode ` ░▒▓█` density ramp; Detail 2x2 uses quadrant block glyphs, Detail 2x3 uses U+1FB00 sextants | 64 columns, Bayer, Detail 1x1 |
 | Braille | eight samples per cell in a 2x4 grid | dithered value thresholded per dot into U+2800-U+28FF | 64 columns, Floyd-Steinberg |
 | Halftone | one sample per cell against a clustered-dot screen | 8x8 45-degree ordered matrix into a ` ·•●█` dot-size ramp | 84 columns, mono |
+| Pixels | two stacked samples per cell (columns x rows*2) | U+2580 upper half block; foreground = top sample color, background = bottom sample color | 100 columns, source color |
 | Emoji | one color sample per cell | nearest emoji tile by OKLab distance | 28 columns, source color |
 | Custom | one sample per cell | user-supplied grapheme ramp, dark to light | 64 columns, density |
 | Illusion | one sample per cell plus edge blend | sparse `  ·:+x#█` ramp with ordered dither forced on when none is selected | 72 columns, Bayer, high contrast |
+| LEGO | one sample per cell, OKLab-matched to the plate palette | U+2588 full block in the matched color; canvas stud painter | 48 columns, source color |
+| Perler | one sample per cell, matched to the midi-bead palette | U+2588 full block; canvas bead-donut painter | 58 columns, source color |
+| Cross-stitch | one sample per cell, matched to the DMC floss subset | U+2588 full block; canvas X painter over aida cloth | 90 columns, source color, 14-count aida |
+| Knitting | one sample per cell, matched to the yarn palette | U+2588 full block; canvas V painter, gauge cell aspect | 60 columns, source color |
+| Minecraft | one sample per cell, matched to the block palette | U+2588 full block; canvas shaded-block painter | 64 columns, source color |
+
+Terminal pixels: the cell holds two stacked samples. It samples at columns x (rows x 2) and emits U+2580 (upper half block) with foreground set to the top sample's color and background to the bottom sample's, so one character row shows two pixels and vertical resolution doubles against the other block modes at the same column count. Color modes: source (default) and palette read the continuous adjusted color; mono thresholds a dithered luminance grid into the foreground/background pair; duotone mixes the tone between the two chosen colors. It is the recommended profile for glyph movies.
+
+The craft family (LEGO, Perler, cross-stitch, knitting, Minecraft) shares one renderer. Each cell is quantized to the craft's verified physical palette by OKLab distance, drawn as a U+2588 full block in the matched color, and previewed on canvas through a per-craft cell painter - a studded plate, a bead donut, an X of floss over aida cloth, a knit V, or a shaded block - rather than the DOM span grid. Every craft palette carries the real ordering code a builder buys by, and each render stores that code, the counts, the grid, the drawn cell aspect, and the physical size in a per-render craft report (`CraftReport`) that feeds the bill of materials and every craft export. The preview matches the printed chart geometry because both honor the same `cellAspect` (square studs, beads, blocks, and full crosses; the knit gauge ratio for knitting), so the chart is the authoritative build reference and the preview does not lie about proportions.
+
+Craft palettes and physical size (`craft-palettes.ts` is the single source of truth; provenance is cited per palette, the hex values are on-screen approximations, and the `code` is the authoritative ordering value):
+
+- LEGO: 45 solid 1x1 plate colors (part 3024); `code` = BrickLink color id, hex from Rebrickable's `colors.csv`. Cell = 8.0 mm plate, so size = columns/rows x 8.0 mm. Caveat: no single canonical RGB exists for a LEGO color (LEGO, LDraw, BrickLink, and Rebrickable each publish slightly different hex), so the BrickLink id, not the hex, is load-bearing.
+- Perler: 50 Hama/Perler midi colors; `code` = Perler product SKU, hex from a community-measured dataset. Cell = 5.0 mm bead; the chart marks 29x29-peg pegboard panel splits.
+- Cross-stitch: a 125-color DMC floss subset; `code` = DMC floss number. Size is aida-count driven at cells/count inches, selectable 11/14/16/18 (default 14). One distinct chart symbol per used color.
+- Knitting: 26 yarn shades; `code` = shade name, hex = exact W3C CSS named colors (representative, not brand-exact, because no maker publishes machine-readable yarn hex). Gauge is 20 stitches x 26 rows / 10 cm, so a stitch is wider than tall; the drawn cell aspect (rows/stitches = 1.3) keeps a square source square across preview, chart, and reported size.
+- Minecraft: 32 blocks - 16 wool + 16 terracotta, Java 1.13+ flattened ids, hex = the game's canonical map base colors. Concrete is deliberately excluded from matching: every concrete block shares a byte-identical map base color with its same-dye wool, so it is unreachable in a nearest-color match; a builder can substitute the same-dye concrete for any wool id at no color cost. One block = one cubic metre.
 
 Blocks subcell detail: at Detail 2x2 the cell is sampled as a 2x2 subgrid and each subcell's thresholded ink selects one of the sixteen quadrant block glyphs; at Detail 2x3 it is sampled as a 2x3 subgrid selecting a U+1FB00-1FB3B sextant (the four patterns already covered by space, left half, right half, and full block reuse those glyphs). Cell color is the mean of the subgrid. Subcell rendering respects the active dither.
 
@@ -110,6 +130,10 @@ The output glyph is `String.fromCodePoint(0x2800 + bits)`.
 
 Four color modes share the sampler: mono paints the foreground; source uses the sampled RGB; duotone mixes background to foreground by luminance; palette quantizes each cell to a selected palette (terminal 16, xterm 256, Game Boy, CGA, pop-art) by OKLab nearest-color. The xterm 256 mapping uses exact cube and gray math (16-231 cube, 232-255 grays), so ANSI 256 and 16 exports emit only legal indices.
 
+### Two-color cells
+
+`GlyphCell` carries an optional `background`. When a renderer sets it - only terminal pixels does today - the DOM preview span, the canvas rasterizer's cell fill, the HTML export spans, the SVG chart and export rects, and the ANSI export all honor it, ANSI emitting `48;2;r;g;b` (or the per-profile quantized `48;5` background and a `49` reset) alongside the `38;2` foreground. When `background` is absent, every destination is byte-identical to the single-color behavior, so the field is purely additive and no existing renderer changes.
+
 ## 7. Motion pipeline
 
 ### Sources and transport
@@ -127,6 +151,16 @@ Animated images and video are capped at 240 frames; live capture is capped at 10
 - WebM: a canvas capture stream is advanced manually, one painted frame at a time held for its own duration, and encoded through `MediaRecorder` with the first supported codec (VP9, then VP8, then generic WebM). This is a re-encode, not a lossless copy, and is feature-detected with a graceful error where unsupported.
 - GIF: each frame is rasterized, read back, and quantized to its own palette of up to 256 colors through `gifenc`, then written with its per-frame delay. The 256-color-per-frame quantization is stated in the UI. The exported frame count matches the capped source.
 
+### Glyph movies
+
+Any frame-list animation (not the live camera) also exports as three self-contained motion artifacts beside WebM and GIF, all built by pure string modules from the same pre-rendered frames and per-frame durations:
+
+- Terminal script (`glyphlab-movie.sh`): POSIX `/bin/sh` that embeds each frame as an ANSI string in the active export profile (truecolor, 256, or 16), opens the alternate screen and hides the cursor through printf octal escapes, sleeps each frame for its real duration, optionally loops, and restores the terminal through a `trap` on EXIT/INT/TERM. `GLYPHLAB_FAST=1` skips every sleep so the script can run headlessly in a test. Each frame is single-quote-escaped so hostile frame content cannot break out of the script.
+- asciinema cast (`.cast`): v2 JSONL - a `{ version: 2, width, height }` header line, then `[time, "o", data]` events at cumulative, strictly increasing timestamps (forced at least 1 ms apart so a zero-duration frame cannot duplicate a timestamp), each prefixed with a clear-and-home and converted to CRLF row breaks for raw mode.
+- HTML player: a single `.html` embedding the frames as run-length colored spans with a JS clock that honors per-frame durations and offers play, pause, loop, scrub, and arrow-key stepping. Frame payloads are neutralized against `</` and `<!--` so no frame can escape the script element, and the UI previews the file's estimated byte size before download.
+
+Caps: 240 frames and 140 columns (the cast and the HTML player enforce the column cap). The builders throw past a cap and the UI disables the affected button with a note. Terminal pixels is the recommended render mode for glyph movies and the UI says so.
+
 ## 8. Studio state
 
 The studio keeps working state without ever persisting pixels.
@@ -138,7 +172,7 @@ The studio keeps working state without ever persisting pixels.
 - Session autosave: settings only, never image data, so a reload restores the workbench.
 - Share links: settings are encoded compactly into `location.hash` as base64url JSON with short keys. The link carries settings only and never any pixels. Copying a link is a local operation.
 
-Privacy and safety of loaded settings: every settings object arriving from a preset, the session, or a share link is normalized to a complete, valid `RenderSettings` and sanitized at the store boundary. Unknown modes, dithers, palettes, mappings, and subcell values fall back to defaults, so an unknown mode can never reach the renderer registry. Numeric fields clamp to range, columns clamp to a per-mode ceiling (52 for emoji, 160 for other modes), the custom ramp caps at 64 graphemes, and a malformed share hash is ignored with a status note instead of crashing.
+Privacy and safety of loaded settings: every settings object arriving from a preset, the session, or a share link is normalized to a complete, valid `RenderSettings` and sanitized at the store boundary. Unknown modes, dithers, palettes, mappings, and subcell values fall back to defaults, so an unknown mode can never reach the renderer registry; the mode whitelist derives from the engine's runtime const arrays (`GLYPH_MODES`, `CRAFT_IDS`), so the six new modes join it automatically and enum checks cannot drift. Numeric fields clamp to range, columns clamp to a per-mode ceiling (52 for emoji, 96 for LEGO and Minecraft, 116 for Perler, 120 for knitting, 160 for cross-stitch and every remaining mode, tighter still under a live source), the cross-stitch aida count is whitelisted to 11/14/16/18, the custom ramp caps at 64 graphemes, and a malformed share hash is ignored with a status note instead of crashing.
 
 ## 9. The fidelity instrument
 
@@ -148,6 +182,7 @@ The fidelity meter reports how faithfully the rendered art tracks the tone of th
 - What it does not measure: legibility, glyph-choice quality, structural resemblance, or color match. It is a single tone-correlation number, not a perceptual score.
 - Flat inputs: correlation is mathematically undefined when a field has no variance. This is given an explicit, defined convention (both fields flat reads 100, one field flat reads 0) and flagged as not a real measurement, so the meter can be honest rather than silently returning a misleading number.
 - Emoji caveat: emoji cells encode color, not a luminance ramp, so the meter carries a per-mode caveat for emoji.
+- Craft caveat: a craft render stores the quantized palette color's luminance, not the source sample's, so the meter honestly reflects quantization loss. A saturated photo forced into a small physical palette scores below 100 rather than the structural 100 a non-inverted craft render would otherwise always report.
 
 ## 10. Messages-safe behavior
 
@@ -163,7 +198,7 @@ Apple does not publish a stable web contract for Messages bubble width, whitespa
 
 ## 11. Canonical data and exports
 
-`GlyphArtwork` contains rows of `{ char, color, luminance }`, source aspect, column count, and row count. This single object feeds every destination:
+`GlyphArtwork` contains rows of `{ char, color, luminance, background? }`, source aspect, column count, row count, an optional drawn `cellAspect`, and an optional `craft` report. This single object feeds every destination:
 
 - DOM preview with per-cell color, and a shared canvas rasterizer for live and animated playback;
 - plain UTF-8 text and Messages-safe text;
@@ -173,7 +208,16 @@ Apple does not publish a stable web contract for Messages bubble width, whitespa
 - 24-bit ANSI, plus xterm 256, ANSI 16, and mono profiles, each with an explicit per-line reset and only legal color indices;
 - SVG with escaped glyph text and explicit cell positions;
 - deterministic PNG canvas rendering at 1x, 2x, or 4x scale, with an optional transparent background;
-- WebM and animated GIF for frame-list animations.
+- a per-cell background wherever a cell carries one - DOM preview, canvas raster, HTML spans, SVG rects, and ANSI `48;2`/`48;5` with a `49` reset - used today by terminal pixels;
+- WebM and animated GIF for frame-list animations, plus glyph movies for the same sources: a self-playing terminal script, an asciinema `.cast`, and a single-file HTML player (section 7).
+
+Craft renders (LEGO, Perler, cross-stitch, knitting, Minecraft) add their own physical exports, all driven by the render's `CraftReport`:
+
+- a pattern chart as standalone print-ready HTML or downloadable SVG - a symbol/color grid with bold 10-cell rulers and edge numbers, a legend of every used color (swatch, name, ordering code, count, plus a distinct symbol for cross-stitch), a physical-size line, a per-craft footer note, and an `@media print` stylesheet;
+- a bill-of-materials panel showing physical size, total pieces in the craft's unit, and every used color with its swatch, name, ordering code, and count. Counts sum exactly to columns x rows;
+- for cross-stitch, one distinct chart symbol per used color: a single ASCII glyph for the first 45 colors (look-alike traps excluded), and a unique two-glyph pair beyond that, so every one of the 125 flosses keeps a distinct symbol;
+- a BrickLink Wanted List XML for LEGO in the documented mass-upload format (`INVENTORY` root; `ITEMTYPE=P`, `ITEMID=3024` for a 1x1 plate, `COLOR` = BrickLink color id, `MINQTY` = count, `CONDITION=N`);
+- a `glyphlab.mcfunction` for Minecraft: one `setblock` per cell building a vertical wall facing the player, centered on the player's x and running from the top row down to y = 1, block ids from the verified palette. Columns are bounded to 96 by the settings guard, and rows (which derive from the source aspect and are uncapped) crop to the top 96 with an honest header comment when a tall grid overflows the 96x96 cap.
 
 All color values written into an export are sanitized to a hex or `rgb()` shape so a hostile value cannot leak into markup. Object URLs are revoked after replacement or download. PNG export uses a chosen fixed scale rather than device pixel ratio.
 
@@ -186,12 +230,12 @@ All color values written into an export are sanitized to a hex or `rgb()` shape 
 - Informative text meets WCAG AA contrast against its surface.
 - Errors render beside the failed source or export action; status changes use one polite live region.
 - The generated artwork exposes a dimensional accessible label; the source retains descriptive alt text.
-- Keyboard shortcuts: 1-8 select a mode, mod+Z and mod+shift+Z (or mod+Y) undo and redo, space plays and pauses when a timeline is present. They are listed in the about panel.
+- Keyboard shortcuts: 1-9 select the first nine modes, mod+Z and mod+shift+Z (or mod+Y) undo and redo, space plays and pauses when a timeline is present, and left/right arrows scrub the focused timeline. They are listed in the about panel.
 - No forced or decorative animation, no gradients, no glow affordances, and no full-viewport fixed surfaces. The single permitted motion is a short dialog-open keyframe.
 
 ## 13. Acceptance criteria
 
-- All eight modes, plus block quadrant and sextant detail and ASCII/Custom structure mapping, produce distinct, recognizable output from the built-in face fixture.
+- All fourteen modes, plus block quadrant and sextant detail and ASCII/Custom structure mapping, produce distinct, recognizable output from the built-in face fixture.
 - Black and white fixtures map to the expected ramp endpoints; a full 2x4 white Braille sample maps to U+28FF and a black sample to U+2800.
 - Every dither path (ordered and error-diffusion) is deterministic, and the Braille threshold is effective under all of them.
 - Custom ramps preserve Unicode grapheme clusters where `Intl.Segmenter` exists.
@@ -204,16 +248,23 @@ All color values written into an export are sanitized to a hex or `rgb()` shape 
 - The fidelity score reads 100 on an identity fixture and near 0 on an inverted fixture.
 - Copy text, rich HTML, and PNG succeed from a user gesture in a secure context; downloaded TXT, SVG, ANSI, HTML, and PNG are non-empty and open in their target viewer.
 - An iPhone target either passes the measured reserve or clearly warns.
+- Terminal pixels emits `48;2` background sequences in its ANSI export and doubles vertical resolution against Blocks at the same column count.
+- Every craft cell resolves to a palette member, and a craft render's bill-of-materials counts sum exactly to columns x rows.
+- A craft pattern chart opens standalone with 10-cell rulers, one legend row per used color, and the physical-size string; the cross-stitch chart assigns one distinct symbol per used color.
+- The Minecraft function emits one `setblock` per emitted cell with only verified block ids and caps at 96x96; the BrickLink XML validates as a Wanted List of part 3024 plates by color.
+- `glyphlab-movie.sh` run under bash with `GLYPHLAB_FAST=1` exits 0 and emits every frame; the `.cast` parses as JSONL with strictly increasing timestamps; the HTML player scrubs; movie exports respect the 240-frame and 140-column caps.
 - 390x844 and 1440x900 viewports expose all workflow stages without a clipped horizontal application layout.
 - TypeScript build, lint, unit tests, dependency audit, and a real-browser pass over every source, mode, and export complete without console errors.
 
 ## 14. Future work
 
-- A Web Worker and `OffscreenCanvas` render path, revisited if live capture measures over a frame budget at cap.
+- A Web Worker and `OffscreenCanvas` render path, revisited if live capture or a dense craft render measures over a frame budget at cap.
 - Crop, fit, and pan controls on the source.
 - Recording the live camera feed to a WebM or GIF.
 - Offline PWA install.
 - A calibrated emoji sprite atlas with true feature matching, replacing the current curated OKLab palette approximation.
 - Device-calibrated Messages profiles and a share-sheet path using `navigator.share({ files })`.
 - Capability-descriptor refactors so per-mode UI and sub-mode dispatch derive from one registry rather than scattered conditionals.
+- Stud.io export and yarn-brand-specific palettes; the full DMC 454-color set (a 125-floss subset ships today) and the full LEGO and Perler brand catalogs.
+- mcstructure and litematica binary formats, and physical cost estimation for craft builds.
 </content>
