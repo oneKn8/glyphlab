@@ -1,13 +1,29 @@
-import type { GlyphArtwork } from './glyph-engine'
+import type { GlyphArtwork, GlyphCell } from './glyph-engine'
 
 // The single canvas rasterizer shared by PNG export, the live/animation
 // preview, and motion recording. Metrics match the original renderArtworkCanvas
 // exactly so exports stay byte-comparable across the delegation.
 
+// A cell painter replaces the default glyph draw for a single cell. It receives
+// the cell, its top-left pixel origin, and the cell box so craft renderers can
+// draw shapes (studs, beads, blocks) instead of text. The cell background fill,
+// when present, is applied by the rasterizer before the painter runs.
+export type CellPainter = (
+  ctx: CanvasRenderingContext2D,
+  cell: GlyphCell,
+  x: number,
+  y: number,
+  cellWidth: number,
+  lineHeight: number,
+) => void
+
 export interface RasterOptions {
   // null paints nothing (transparent PNG / compositing); a CSS colour fills.
   background: string | null
   scale?: number
+  // When set, replaces the default fillText for every cell (background fill,
+  // if any, still applies first).
+  cellPainter?: CellPainter
 }
 
 export interface RasterMetrics {
@@ -62,8 +78,18 @@ export function drawArtworkToCanvas(artwork: GlyphArtwork, ctx: CanvasRenderingC
     const row = artwork.rows[rowIndex]
     for (let columnIndex = 0; columnIndex < row.length; columnIndex += 1) {
       const cell = row[columnIndex]
-      ctx.fillStyle = cell.color
-      ctx.fillText(cell.char, metrics.padding + columnIndex * metrics.cellWidth, metrics.padding + rowIndex * metrics.lineHeight)
+      const x = metrics.padding + columnIndex * metrics.cellWidth
+      const y = metrics.padding + rowIndex * metrics.lineHeight
+      if (cell.background) {
+        ctx.fillStyle = cell.background
+        ctx.fillRect(x, y, metrics.cellWidth, metrics.lineHeight)
+      }
+      if (options.cellPainter) {
+        options.cellPainter(ctx, cell, x, y, metrics.cellWidth, metrics.lineHeight)
+      } else {
+        ctx.fillStyle = cell.color
+        ctx.fillText(cell.char, x, y)
+      }
     }
   }
 }

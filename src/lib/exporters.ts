@@ -56,18 +56,40 @@ function ansiForeground(color: string, profile: AnsiProfile): string {
   return `[38;5;${nearestPaletteIndex(rgb, ANSI_16)}m`
 }
 
+// Background escape for one cell color under the chosen profile. Mono ignores
+// background entirely. The 16-color profile uses the SGR background family
+// (40-47 standard, 100-107 bright), not a 256 alias, matching the spec.
+function ansiBackground(color: string, profile: AnsiProfile): string {
+  if (profile === 'mono') return ''
+  const rgb = cellRgb(color)
+  if (profile === 'truecolor') return `[48;2;${rgb.r};${rgb.g};${rgb.b}m`
+  if (profile === '256') return `[48;5;${nearestXterm256(rgb)}m`
+  const index = nearestPaletteIndex(rgb, ANSI_16)
+  return `[${index < 8 ? 40 + index : 100 + (index - 8)}m`
+}
+
 export function artworkToAnsi(artwork: GlyphArtwork, profile: AnsiProfile = 'truecolor') {
   if (profile === 'mono') {
     return artwork.rows.map((row) => row.map((cell) => cell.char).join('')).join('\n')
   }
   return artwork.rows.map((row) => {
-    let previous = ''
+    // Foreground and background runs are tracked independently so each code is
+    // only re-emitted when its own color changes. activeBg = '' models the
+    // default background; ending a background run emits [49m to restore it. When
+    // no cell in the row carries a background this loop is byte-identical to before.
+    let previousFg = ''
+    let activeBg = ''
     let output = ''
     for (const cell of row) {
-      const code = ansiForeground(cell.color, profile)
-      if (code && code !== previous) {
-        output += code
-        previous = code
+      const fg = ansiForeground(cell.color, profile)
+      if (fg && fg !== previousFg) {
+        output += fg
+        previousFg = fg
+      }
+      const bg = cell.background ? ansiBackground(cell.background, profile) : ''
+      if (bg !== activeBg) {
+        output += bg || `[49m`
+        activeBg = bg
       }
       output += cell.char
     }
@@ -86,13 +108,21 @@ export function artworkToSvg(artwork: GlyphArtwork, background: string, fontSize
   const lineHeight = fontSize * GLYPH_LINE_HEIGHT
   const width = Math.ceil(artwork.columns * cellWidth + fontSize * 2)
   const height = Math.ceil(artwork.rowCount * lineHeight + fontSize * 2)
+  // Cells with a background contribute a cell-sized rect that paints behind the
+  // text layer. The rects accumulate into their own <g> emitted only when at
+  // least one cell has a background, so background-free art is unchanged.
+  let backgroundRects = ''
   const lines = artwork.rows.map((row, rowIndex) => {
-    const spans = row.map((cell, columnIndex) =>
-      `<text x="${fontSize + columnIndex * cellWidth}" y="${fontSize + rowIndex * lineHeight}" fill="${escapeHtml(cell.color)}">${escapeHtml(cell.char)}</text>`,
-    ).join('')
+    const spans = row.map((cell, columnIndex) => {
+      if (cell.background) {
+        backgroundRects += `<rect x="${fontSize + columnIndex * cellWidth}" y="${fontSize + rowIndex * lineHeight}" width="${cellWidth}" height="${lineHeight}" fill="${escapeHtml(sanitizeColor(cell.background))}"/>`
+      }
+      return `<text x="${fontSize + columnIndex * cellWidth}" y="${fontSize + rowIndex * lineHeight}" fill="${escapeHtml(cell.color)}">${escapeHtml(cell.char)}</text>`
+    }).join('')
     return spans
   }).join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${escapeHtml(background)}"/><g font-family="IBM Plex Mono, SFMono-Regular, Consolas, monospace" font-size="${fontSize}" dominant-baseline="hanging">${lines}</g></svg>`
+  const backgroundLayer = backgroundRects ? `<g>${backgroundRects}</g>` : ''
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${escapeHtml(background)}"/>${backgroundLayer}<g font-family="IBM Plex Mono, SFMono-Regular, Consolas, monospace" font-size="${fontSize}" dominant-baseline="hanging">${lines}</g></svg>`
 }
 
 export function downloadSvg(artwork: GlyphArtwork, background: string) {
@@ -101,21 +131,26 @@ export function downloadSvg(artwork: GlyphArtwork, background: string) {
 
 // --- HTML ------------------------------------------------------------------
 
-// Run-length merge a row into <span> runs of a shared color, escaping both the
-// glyph text and the sanitized color. Consecutive equal-color cells collapse to
-// one span so the exported file stays small.
+// Run-length merge a row into <span> runs sharing both foreground and background
+// color, escaping both the glyph text and the sanitized colors. A run breaks
+// when either color changes. When no cell carries a background, this collapses
+// to the previous color-only behavior byte-for-byte.
 function rowToSpans(row: GlyphCell[]): string {
   let html = ''
   let index = 0
   while (index < row.length) {
     const color = row[index].color
+    const background = row[index].background
     let text = row[index].char
     let next = index + 1
-    while (next < row.length && row[next].color === color) {
+    while (next < row.length && row[next].color === color && row[next].background === background) {
       text += row[next].char
       next += 1
     }
-    html += `<span style="color:${escapeHtml(sanitizeColor(color))}">${escapeHtml(text)}</span>`
+    const style = background
+      ? `color:${escapeHtml(sanitizeColor(color))};background-color:${escapeHtml(sanitizeColor(background))}`
+      : `color:${escapeHtml(sanitizeColor(color))}`
+    html += `<span style="${style}">${escapeHtml(text)}</span>`
     index = next
   }
   return html

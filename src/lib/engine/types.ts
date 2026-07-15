@@ -57,6 +57,10 @@ export interface GlyphCell {
   char: string
   color: string
   luminance: number
+  // Optional per-cell background. Absent means today's behavior exactly (no
+  // background emitted anywhere). Set by two-color renderers (half-block pixels);
+  // consumed by every exporter and the raster/DOM previews.
+  background?: string
 }
 
 export interface GlyphArtwork {

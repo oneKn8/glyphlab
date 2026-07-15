@@ -23,7 +23,7 @@ const ArtworkPreview = memo(function ArtworkPreview({ artwork, background }: { a
       {artwork.rows.map((row, rowIndex) => (
         <div className="glyph-row" key={rowIndex}>
           {row.map((cell, cellIndex) => (
-            <span key={cellIndex} style={{ color: cell.color }}>{cell.char}</span>
+            <span key={cellIndex} style={cell.background ? { color: cell.color, backgroundColor: cell.background } : { color: cell.color }}>{cell.char}</span>
           ))}
         </div>
       ))}
