@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+:root {
+  font-family: "Manrope Variable", Manrope, ui-sans-serif, system-ui, sans-serif;
+  color: #f4f4f5;
+  background: #0c0d0d;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+  background: #0c0d0d;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100dvh;
+  background: #0c0d0d;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button:not(:disabled),
+label[for],
+select:not(:disabled),
+input[type="range"]:not(:disabled),
+input[type="checkbox"]:not(:disabled) {
+  cursor: pointer;
+}
+
+::selection {
+  color: #18181b;
+  background: #fbbf24;
+}
+
+.checkerboard {
+  background-color: #18181b;
+}
+
+.range {
+  appearance: none;
+  height: 3px;
+  border-radius: 999px;
+  background: #3f3f46;
+}
+
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border: 3px solid #0c0d0d;
+  border-radius: 999px;
+  background: #fbbf24;
+  box-shadow: 0 0 0 1px #fbbf24;
+}
+
+.range::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: 3px solid #0c0d0d;
+  border-radius: 999px;
+  background: #fbbf24;
+  box-shadow: 0 0 0 1px #fbbf24;
+}
+
+.range:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 5px;
+}
+
+.glyph-row {
+  height: 1em;
+  white-space: pre;
+}

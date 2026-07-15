@@ -1,0 +1,70 @@
+import type { GlyphArtwork, GlyphMode } from './glyph-engine'
+
+export type MessageTarget = 'off' | 'iphone-compact' | 'iphone-standard' | 'iphone-plus'
+
+export const MESSAGE_TARGETS = {
+  off: { label: 'Any screen', fallbackColumns: null, bubbleWidth: null },
+  'iphone-compact': { label: 'iPhone compact', fallbackColumns: 15, bubbleWidth: 220 },
+  'iphone-standard': { label: 'iPhone standard', fallbackColumns: 18, bubbleWidth: 260 },
+  'iphone-plus': { label: 'iPhone wide', fallbackColumns: 21, bubbleWidth: 300 },
+} as const
+
+const MODE_GLYPHS: Record<GlyphMode, string> = {
+  ascii: '⠀ .,:;irsXA253hMHGS#9B&@',
+  blocks: '⠀ ░▒▓█',
+  braille: '⠀⣿⣶⡿⠿',
+  emoji: '▫️⚫🟤🟥🍊🟧🌕🟨🟩🌲🩵🟦🌊🟪🍇🩷🌸⬜☁️',
+  custom: '⠀ .o+=#@',
+  illusion: '⠀ ·:+x#█',
+}
+
+function graphemes(value: string) {
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    return Array.from(segmenter.segment(value), ({ segment }) => segment)
+  }
+  return Array.from(value)
+}
+
+function messageContext() {
+  if (typeof document === 'undefined') return null
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('2d')
+  if (!context) return null
+  context.font = '400 17px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif'
+  return context
+}
+
+export function columnsForMessageTarget(mode: GlyphMode, target: MessageTarget, customRamp = '') {
+  if (target === 'off') return null
+  const targetConfig = MESSAGE_TARGETS[target]
+  const context = messageContext()
+  if (!context) return targetConfig.fallbackColumns
+  const candidates = graphemes(mode === 'custom' ? `⠀${customRamp}` : MODE_GLYPHS[mode])
+  const widestGlyph = Math.max(...candidates.map((glyph) => context.measureText(glyph).width), 1)
+  return Math.max(8, Math.floor((targetConfig.bubbleWidth * 0.9) / widestGlyph))
+}
+
+export function toMessageSafeText(text: string, mode: GlyphMode) {
+  const blank = mode === 'emoji' ? '▫️' : '\u2800'
+  return text
+    .split('\n')
+    .map((line) => line.replace(/ +$/u, '').replaceAll(' ', blank))
+    .join('\n')
+}
+
+export function estimateMessageFit(
+  artwork: GlyphArtwork,
+  mode: GlyphMode,
+  target: MessageTarget,
+) {
+  if (target === 'off') return { fits: true, widest: 0, limit: 0 }
+  const targetConfig = MESSAGE_TARGETS[target]
+  if (typeof document === 'undefined') return { fits: true, widest: 0, limit: targetConfig.bubbleWidth }
+  const context = messageContext()
+  if (!context) return { fits: true, widest: 0, limit: targetConfig.bubbleWidth }
+  const text = toMessageSafeText(artwork.text, mode)
+  const widest = Math.max(...text.split('\n').map((line) => context.measureText(line).width), 0)
+  const limit = targetConfig.bubbleWidth * 0.9
+  return { fits: widest <= limit, widest, limit }
+}
