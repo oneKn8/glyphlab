@@ -611,7 +611,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return
       }
       if (typing || mod) return
-      if (event.key >= '1' && event.key <= '8') {
+      if (event.key >= '1' && event.key <= '9') {
         const mode = MODES[Number(event.key) - 1]
         if (mode) handlers.changeMode(mode.id)
         return

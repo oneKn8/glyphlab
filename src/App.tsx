@@ -5,6 +5,7 @@ import { StatusBar } from './components/StatusBar'
 import { SourcePanel } from './components/SourcePanel'
 import { PreviewStage } from './components/PreviewStage'
 import { TreatmentPanel } from './components/TreatmentPanel'
+import { BomPanel } from './components/BomPanel'
 import { StyleGallery } from './components/StyleGallery'
 import { PresetsPanel } from './components/PresetsPanel'
 import { ExportPanel } from './components/ExportPanel'
@@ -78,6 +79,7 @@ function Workbench() {
         <PreviewStage />
         <aside className="pane-scroll relative border-zinc-800 bg-[#0c0d0d] p-4 sm:p-6 xl:h-full xl:overflow-y-auto xl:border-l">
           <TreatmentPanel />
+          <BomPanel />
           <StyleGallery />
           <PresetsPanel />
           <ExportPanel />

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 
 const SHORTCUTS: Array<[string, string]> = [
-  ['1 – 8', 'Select a render language'],
+  ['1 – 9', 'Select a render language'],
   ['Ctrl / Cmd + Z', 'Undo the last settings change'],
   ['Ctrl / Cmd + Shift + Z', 'Redo'],
   ['Space', 'Play or pause when a timeline is loaded'],
@@ -15,6 +15,10 @@ const LIMITS: string[] = [
   'Safari cannot decode animated images; those load as a single still frame instead.',
   'Structure mapping and canvas exports need a working 2D canvas; they fall back to density mapping when it is unavailable.',
   'Fidelity measures how well tone is preserved, not how much the art looks like the source.',
+  'Craft palette colors on screen are approximations. The authoritative value to order by is the code shown in the bill of materials: the BrickLink color id, DMC floss code, Perler product code, or Minecraft block id, not the swatch.',
+  'The Minecraft function targets Java Edition 1.13+ (flattened block ids) and is capped at 96 x 96 blocks.',
+  'Glyph movies are capped at 240 frames and 140 columns; larger timelines must be trimmed or rendered at a lower resolution.',
+  'The live camera preview cannot be recorded; load a video or animation to export motion.',
 ]
 
 export function AboutPanel({ open, onClose }: { open: boolean; onClose: () => void }) {

@@ -1,13 +1,17 @@
 import { memo, useEffect, useRef } from 'react'
 import { FileImage, Radio } from 'lucide-react'
 import { cn } from '../lib/cn'
-import type { GlyphArtwork } from '../lib/glyph-engine'
-import { renderGlyphs } from '../lib/glyph-engine'
+import type { CraftId, GlyphArtwork } from '../lib/glyph-engine'
+import { CRAFT_IDS, craftPainter, renderGlyphs } from '../lib/glyph-engine'
 import { drawArtworkToCanvas, GLYPH_CELL_ASPECT } from '../lib/raster'
 import { clampFrameIndex } from '../lib/animation'
 import { useStore } from '../state/store'
 import { FidelityMeter } from './FidelityMeter'
 import { TransportBar } from './TransportBar'
+
+function isCraftMode(mode: string): mode is CraftId {
+  return (CRAFT_IDS as readonly string[]).includes(mode)
+}
 
 // Memoized: the span grid can be thousands of nodes, so it must re-render only
 // when the artwork or background actually changes, not on every store tick
@@ -33,6 +37,19 @@ const ArtworkPreview = memo(function ArtworkPreview({ artwork, background }: { a
 
 const CANVAS_CLASS = 'max-h-[70dvh] max-w-full border border-zinc-700 object-contain shadow-2xl'
 
+// Craft stills render on canvas through the craft's cell painter (studs, beads,
+// X stitches, V chevrons, shaded blocks) instead of the DOM span grid, so the
+// physical piece is visible. Scale 2 keeps the small shapes crisp on stills.
+const CraftPreview = memo(function CraftPreview({ artwork, background, craft }: { artwork: GlyphArtwork; background: string; craft: CraftId }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const ctx = canvasRef.current?.getContext('2d')
+    if (!ctx) return
+    drawArtworkToCanvas(artwork, ctx, { background, scale: 2, cellPainter: craftPainter(craft) })
+  }, [artwork, background, craft])
+  return <canvas ref={canvasRef} className={CANVAS_CLASS} aria-label={`${craft} pattern preview, ${artwork.columns} by ${artwork.rowCount}`} />
+})
+
 export function PreviewStage() {
   const { state, artwork, fileInputRef, setPreviewMode, cameraFrameRef } = useStore()
   const { source, settings, previewMode } = state
@@ -44,17 +61,22 @@ export function PreviewStage() {
   const settingsRef = useRef(settings)
   settingsRef.current = settings
 
-  // Animation art path: repaint the current frame's artwork onto the canvas.
+  const craftPreview = isCraftMode(settings.mode)
+
+  // Animation art path: repaint the current frame's artwork onto the canvas. In a
+  // craft mode the craft cell painter draws the physical piece per cell.
   useEffect(() => {
     if (source?.kind !== 'animation' || previewMode !== 'art' || !artwork) return
     const canvas = animCanvasRef.current
     const ctx = canvas?.getContext('2d')
     if (!ctx) return
-    drawArtworkToCanvas(artwork, ctx, { background: settings.background, scale: 1 })
-  }, [artwork, source, previewMode, settings.background])
+    const painter = isCraftMode(settings.mode) ? craftPainter(settings.mode) : undefined
+    drawArtworkToCanvas(artwork, ctx, { background: settings.background, scale: 1, cellPainter: painter })
+  }, [artwork, source, previewMode, settings.background, settings.mode])
 
   // Live path: an rAF loop that renders only when a new camera frame arrives, so
-  // it drops frames under load rather than queueing them.
+  // it drops frames under load rather than queueing them. Craft modes plug their
+  // painter in per frame, read from the settings ref.
   useEffect(() => {
     if (source?.kind !== 'live') return
     const canvas = liveCanvasRef.current
@@ -67,7 +89,9 @@ export function PreviewStage() {
       if (frame && frame !== last) {
         last = frame
         if (previewMode === 'art') {
-          drawArtworkToCanvas(renderGlyphs(frame, settingsRef.current), ctx, { background: settingsRef.current.background, scale: 1 })
+          const current = settingsRef.current
+          const painter = isCraftMode(current.mode) ? craftPainter(current.mode) : undefined
+          drawArtworkToCanvas(renderGlyphs(frame, current), ctx, { background: current.background, scale: 1, cellPainter: painter })
         } else {
           canvas.width = frame.width
           canvas.height = frame.height
@@ -157,9 +181,13 @@ export function PreviewStage() {
           )
         ) : previewMode === 'art' ? (
           artwork && (
-            <div className="border border-zinc-700 p-4 shadow-2xl" style={{ backgroundColor: settings.background }}>
-              <ArtworkPreview artwork={artwork} background={settings.background} />
-            </div>
+            craftPreview ? (
+              <CraftPreview artwork={artwork} background={settings.background} craft={settings.mode as CraftId} />
+            ) : (
+              <div className="border border-zinc-700 p-4 shadow-2xl" style={{ backgroundColor: settings.background }}>
+                <ArtworkPreview artwork={artwork} background={settings.background} />
+              </div>
+            )
           )
         ) : hasObjectPreview ? (
           <img className={cn(CANVAS_CLASS, 'object-contain')} src={source.previewUrl} alt={`Source: ${source.name}`} />

@@ -156,8 +156,15 @@ function rowToSpans(row: GlyphCell[]): string {
   return html
 }
 
+// The inner run-length span markup for one artwork (no document wrapper). The
+// HTML movie player embeds one of these strings per frame into its stage, so it
+// is exported separately from the full-document artworkToHtml.
+export function artworkToHtmlBody(artwork: GlyphArtwork): string {
+  return artwork.rows.map(rowToSpans).join('\n')
+}
+
 export function artworkToHtml(artwork: GlyphArtwork, background: string) {
-  const body = artwork.rows.map(rowToSpans).join('\n')
+  const body = artworkToHtmlBody(artwork)
   const bg = escapeHtml(sanitizeColor(background))
   return `<!doctype html>
 <html lang="en">

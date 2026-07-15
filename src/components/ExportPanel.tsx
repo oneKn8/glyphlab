@@ -1,6 +1,8 @@
-import { useState } from 'react'
-import { CircleAlert, Clipboard, Copy, Download, FileCode, Film, Share2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Boxes, CircleAlert, Clapperboard, Clipboard, Copy, Download, FileCode, Film, Grid3x3, MonitorPlay, Share2, Terminal, ToyBrick } from 'lucide-react'
 import {
+  artworkToAnsi,
+  artworkToHtmlBody,
   copyPng,
   copyRichHtml,
   downloadAnsi,
@@ -13,12 +15,28 @@ import {
   type AnsiProfile,
 } from '../lib/exporters'
 import { encodeGif, isWebmRecordingSupported, recordWebm } from '../lib/exporters-motion'
+import { buildBrickLinkXml, buildMcFunction, buildPatternChart } from '../lib/exporters-craft'
+import {
+  buildCastFile,
+  buildHtmlMoviePlayer,
+  buildTerminalMovieScript,
+  estimateHtmlPlayerBytes,
+  MOVIE_COLUMN_CAP,
+  MOVIE_FRAME_CAP,
+} from '../lib/exporters-movie'
+import { CRAFT_IDS } from '../lib/glyph-engine'
 import { useStore } from '../state/store'
 import { SectionTitle } from './SectionTitle'
 import { SelectField } from './Field'
 
 const outlineButton =
   'flex items-center justify-center gap-2 border border-zinc-800 px-3 py-2 text-[11px] text-zinc-400 hover:border-zinc-600 hover:text-zinc-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400'
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
 
 export function ExportPanel() {
   const { state, artwork, outputText, withArtwork, renderAllFrames, frameCount, setStatus } = useStore()
@@ -32,8 +50,30 @@ export function ExportPanel() {
 
   const isAnimation = source?.kind === 'animation'
   const isLive = source?.kind === 'live'
+  const isCraft = (CRAFT_IDS as readonly string[]).includes(settings.mode)
   const webmSupported = isWebmRecordingSupported()
   const pngOptions = { scale: pngScale, transparent }
+
+  const movieColumns = artwork?.columns ?? 0
+  const overFrameCap = frameCount > MOVIE_FRAME_CAP
+  const overColumnCap = movieColumns > MOVIE_COLUMN_CAP
+
+  // Pre-download size preview for the HTML player, kept cheap: instead of
+  // serializing every frame just to measure it, we price one representative
+  // frame through estimateHtmlPlayerBytes and scale linearly by frame count.
+  // Frozen during playback (the artwork changes every frame) so it never thrashes.
+  const movieEstimateRef = useRef<number | null>(null)
+  const movieEstimate = useMemo(() => {
+    if (!isAnimation || !artwork || overFrameCap || overColumnCap) return null
+    if (state.playing) return movieEstimateRef.current
+    const body = artworkToHtmlBody(artwork)
+    const withOne = estimateHtmlPlayerBytes([{ html: body }])
+    const withNone = estimateHtmlPlayerBytes([])
+    return Math.round(withNone + (withOne - withNone) * frameCount)
+  }, [isAnimation, artwork, overFrameCap, overColumnCap, state.playing, frameCount])
+  useEffect(() => {
+    if (!state.playing) movieEstimateRef.current = movieEstimate
+  }, [movieEstimate, state.playing])
 
   // motionBusy is set BEFORE renderAllFrames so both motion buttons disable for
   // the whole render+encode pass, and cleared in finally. On success a terminal
@@ -67,6 +107,67 @@ export function ExportPanel() {
       setStatus(`WebM downloaded - ${result.frames.length} frames`)
     } catch (error) {
       setMotionError(error instanceof Error ? error.message : 'WebM recording failed.')
+    } finally {
+      setMotionBusy('')
+    }
+  }
+
+  const exportTerminalScript = async () => {
+    setMotionError('')
+    setMotionBusy('Rendering frames…')
+    try {
+      const result = await renderAllFrames()
+      if (!result) return
+      setMotionBusy('Building terminal script…')
+      const ansiFrames = result.frames.map((frame) => artworkToAnsi(frame, ansiProfile))
+      const script = buildTerminalMovieScript(ansiFrames, result.durations, { loop: true, title: 'GlyphLab movie' })
+      downloadBlob(new Blob([script], { type: 'application/x-sh;charset=utf-8' }), 'glyphlab-movie.sh')
+      setStatus(`Terminal movie script downloaded - ${result.frames.length} frames`)
+    } catch (error) {
+      setMotionError(error instanceof Error ? error.message : 'Terminal movie export failed.')
+    } finally {
+      setMotionBusy('')
+    }
+  }
+
+  const exportCast = async () => {
+    setMotionError('')
+    setMotionBusy('Rendering frames…')
+    try {
+      const result = await renderAllFrames()
+      if (!result) return
+      setMotionBusy('Building cast…')
+      const ansiFrames = result.frames.map((frame) => artworkToAnsi(frame, ansiProfile))
+      const first = result.frames[0]
+      const cast = buildCastFile(ansiFrames, result.durations, { width: first.columns, height: first.rowCount, title: 'GlyphLab movie' })
+      downloadBlob(new Blob([cast], { type: 'application/x-asciicast;charset=utf-8' }), 'glyphlab-movie.cast')
+      setStatus(`asciinema cast downloaded - ${result.frames.length} frames`)
+    } catch (error) {
+      setMotionError(error instanceof Error ? error.message : 'Cast export failed.')
+    } finally {
+      setMotionBusy('')
+    }
+  }
+
+  const exportHtmlPlayer = async () => {
+    setMotionError('')
+    setMotionBusy('Rendering frames…')
+    try {
+      const result = await renderAllFrames()
+      if (!result) return
+      setMotionBusy('Building HTML player…')
+      const htmlFrames = result.frames.map((frame) => ({ html: artworkToHtmlBody(frame) }))
+      const first = result.frames[0]
+      const html = buildHtmlMoviePlayer(htmlFrames, result.durations, {
+        columns: first.columns,
+        rows: first.rowCount,
+        background: settings.background,
+        title: 'GlyphLab movie',
+      })
+      downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), 'glyphlab-movie.html')
+      setStatus(`HTML player downloaded - ${result.frames.length} frames`)
+    } catch (error) {
+      setMotionError(error instanceof Error ? error.message : 'HTML player export failed.')
     } finally {
       setMotionBusy('')
     }
@@ -142,6 +243,38 @@ export function ExportPanel() {
         </button>
       </div>
 
+      {isCraft && (
+        <div className="mt-6">
+          <p className="text-xs font-semibold text-zinc-400">Craft pattern</p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button className={outlineButton} type="button" disabled={!artwork} title="Printable pattern chart with rulers and legend" onClick={() => void withArtwork((current) => downloadBlob(new Blob([buildPatternChart(current, { format: 'html' })], { type: 'text/html;charset=utf-8' }), 'glyphlab-chart.html'), 'Pattern chart (HTML) downloaded')}>
+              <Grid3x3 aria-hidden="true" className="size-3" /> Chart (HTML)
+            </button>
+            <button className={outlineButton} type="button" disabled={!artwork} title="Vector pattern chart with rulers and legend" onClick={() => void withArtwork((current) => downloadBlob(new Blob([buildPatternChart(current, { format: 'svg' })], { type: 'image/svg+xml;charset=utf-8' }), 'glyphlab-chart.svg'), 'Pattern chart (SVG) downloaded')}>
+              <Grid3x3 aria-hidden="true" className="size-3" /> Chart (SVG)
+            </button>
+          </div>
+
+          {settings.mode === 'mc' && (
+            <>
+              <button className={outlineButton + ' mt-2 w-full'} type="button" disabled={!artwork} title="setblock function for Minecraft Java 1.13+ (capped at 96 x 96 blocks)" onClick={() => void withArtwork((current) => downloadText(buildMcFunction(current), 'glyphlab.mcfunction'), 'Minecraft function downloaded')}>
+                <Boxes aria-hidden="true" className="size-3" /> .mcfunction
+              </button>
+              <p className="mt-1.5 text-[10px] leading-4 text-zinc-400">Builds a wall of setblock commands facing you. Capped at 96 x 96 blocks; larger patterns are refused with a note.</p>
+            </>
+          )}
+
+          {settings.mode === 'lego' && (
+            <button className={outlineButton + ' mt-2 w-full'} type="button" disabled={!artwork} title="BrickLink Wanted List of 1x1 plates (part 3024) by color" onClick={() => void withArtwork((current) => {
+              if (!current.craft) throw new Error('This render has no bill of materials to export.')
+              downloadBlob(new Blob([buildBrickLinkXml(current.craft)], { type: 'application/xml;charset=utf-8' }), 'glyphlab-bricklink.xml')
+            }, 'BrickLink wanted list downloaded')}>
+              <ToyBrick aria-hidden="true" className="size-3" /> BrickLink XML
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="mt-6">
         <p className="text-xs font-semibold text-zinc-400">Motion</p>
         {isAnimation ? (
@@ -154,15 +287,40 @@ export function ExportPanel() {
                 <Film aria-hidden="true" className="size-3" /> GIF
               </button>
             </div>
-            <p className="mt-2 text-[10px] leading-4 text-zinc-400">
-              {frameCount} frames. GIF quantizes each frame to at most 256 colors; WebM keeps full color where the codec allows.
-            </p>
+
+            <p className="mt-4 text-[11px] font-semibold text-zinc-400">Glyph movie</p>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              <button className={outlineButton} type="button" disabled={busy || overFrameCap} title={overFrameCap ? `Over the ${MOVIE_FRAME_CAP}-frame movie cap` : 'Self-playing POSIX terminal script (.sh)'} onClick={() => void exportTerminalScript()}>
+                <Terminal aria-hidden="true" className="size-3" /> Script
+              </button>
+              <button className={outlineButton} type="button" disabled={busy || overFrameCap || overColumnCap} title={overFrameCap ? `Over the ${MOVIE_FRAME_CAP}-frame movie cap` : overColumnCap ? `Over the ${MOVIE_COLUMN_CAP}-column movie cap` : 'asciinema v2 recording (.cast)'} onClick={() => void exportCast()}>
+                <Clapperboard aria-hidden="true" className="size-3" /> Cast
+              </button>
+              <button className={outlineButton} type="button" disabled={busy || overFrameCap || overColumnCap} title={overFrameCap ? `Over the ${MOVIE_FRAME_CAP}-frame movie cap` : overColumnCap ? `Over the ${MOVIE_COLUMN_CAP}-column movie cap` : movieEstimate != null ? `Self-contained HTML player (~${formatBytes(movieEstimate)})` : 'Self-contained HTML player'} onClick={() => void exportHtmlPlayer()}>
+                <MonitorPlay aria-hidden="true" className="size-3" /> Player
+              </button>
+            </div>
+
+            <div className="mt-2 space-y-1">
+              <p className="text-[10px] leading-4 text-zinc-400">
+                {frameCount} frames. Movies embed the current ANSI profile ({ansiProfile}) and loop. HTML player{movieEstimate != null ? ` is about ${formatBytes(movieEstimate)}` : ''}.
+              </p>
+              {settings.mode !== 'pixels' && (
+                <p className="text-[10px] leading-4 text-zinc-400">Terminal pixels is the recommended mode for terminal movies.</p>
+              )}
+              {overFrameCap && (
+                <p className="text-[10px] leading-4 text-amber-300">This timeline has {frameCount} frames; movies cap at {MOVIE_FRAME_CAP}. Trim the source to export.</p>
+              )}
+              {overColumnCap && (
+                <p className="text-[10px] leading-4 text-amber-300">At {movieColumns} columns the cast and HTML player exceed the {MOVIE_COLUMN_CAP}-column cap. Lower Resolution to enable them.</p>
+              )}
+            </div>
             {busy && <p className="mt-1 text-[11px] text-amber-300">{motionBusy}</p>}
           </>
         ) : isLive ? (
           <p className="mt-2 text-[10px] leading-4 text-zinc-400">Live camera preview cannot be recorded in this release.</p>
         ) : (
-          <p className="mt-2 text-[10px] leading-4 text-zinc-400">Load an animation or a video to export WebM and GIF.</p>
+          <p className="mt-2 text-[10px] leading-4 text-zinc-400">Load an animation or a video to export WebM, GIF, and glyph movies.</p>
         )}
       </div>
 

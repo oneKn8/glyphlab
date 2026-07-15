@@ -42,15 +42,37 @@ export type SourceSlot =
       height: number
     }
 
+// Visual order across the whole picker. This order is the single source of truth
+// for the number-key shortcuts: keys 1-9 select the first nine entries here, in
+// exactly the order the ModePicker paints them (Text signal, then Block signal,
+// then the first key of Craft). Craft entries past index 8 carry no shortcut.
 export const MODES: Array<{ id: GlyphMode; label: string; short: string }> = [
+  // Text signal
   { id: 'ascii', label: 'ASCII', short: 'Classic density ramp' },
   { id: 'contour', label: 'Contour', short: 'Edge-directed line art' },
-  { id: 'blocks', label: 'Blocks', short: 'Unicode shade cells' },
   { id: 'braille', label: 'Braille', short: '2x4 micro-pixels' },
-  { id: 'halftone', label: 'Halftone', short: 'Print dot screen' },
-  { id: 'emoji', label: 'Emoji', short: 'Color tile mosaic' },
   { id: 'custom', label: 'Custom', short: 'Your glyph ramp' },
   { id: 'illusion', label: 'Illusion', short: 'Squint to reveal' },
+  // Block signal
+  { id: 'blocks', label: 'Blocks', short: 'Unicode shade cells' },
+  { id: 'halftone', label: 'Halftone', short: 'Print dot screen' },
+  { id: 'pixels', label: 'Terminal pixels', short: 'Half-block full color' },
+  { id: 'emoji', label: 'Emoji', short: 'Color tile mosaic' },
+  // Craft patterns
+  { id: 'lego', label: 'LEGO', short: 'Plate mosaic' },
+  { id: 'perler', label: 'Perler', short: 'Fuse-bead panel' },
+  { id: 'stitch', label: 'Cross-stitch', short: 'DMC floss chart' },
+  { id: 'knit', label: 'Knitting', short: 'Stitch chart' },
+  { id: 'mc', label: 'Minecraft', short: 'Block wall' },
+]
+
+// The labeled sections the ModePicker renders, in visual order. Every id here
+// also appears in MODES; the two must stay in the same overall order so the
+// number-key shortcuts line up with what the eye sees.
+export const MODE_SECTIONS: Array<{ title: string; modes: GlyphMode[] }> = [
+  { title: 'Text signal', modes: ['ascii', 'contour', 'braille', 'custom', 'illusion'] },
+  { title: 'Block signal', modes: ['blocks', 'halftone', 'pixels', 'emoji'] },
+  { title: 'Craft patterns', modes: ['lego', 'perler', 'stitch', 'knit', 'mc'] },
 ]
 
 export interface StoreState {

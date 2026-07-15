@@ -1,13 +1,15 @@
 import { Check, CircleAlert, MessageCircle, SlidersHorizontal } from 'lucide-react'
 import { cn } from '../lib/cn'
 import type { DitherMode, RenderSettings } from '../lib/glyph-engine'
-import { PALETTE_IDS } from '../lib/glyph-engine'
+import { CRAFT_IDS, CRAFT_PALETTES, PALETTE_IDS } from '../lib/glyph-engine'
 import { MESSAGE_TARGETS, type MessageTarget } from '../lib/message-safe'
-import { LIVE_COLUMN_CAP } from '../lib/sources/camera'
+import { maxColumnsForMode } from '../lib/settings-guard'
 import { useStore } from '../state/store'
 import { RangeControl } from './RangeControl'
 import { SectionTitle } from './SectionTitle'
 import { SelectField } from './Field'
+
+const AIDA_COUNTS = CRAFT_PALETTES.stitch.aidaCounts ?? [11, 14, 16, 18]
 
 const PALETTE_LABELS: Record<string, string> = {
   terminal16: 'Terminal 16',
@@ -22,7 +24,10 @@ export function TreatmentPanel() {
   const { settings, messageTarget, source } = state
 
   const supportsMapping = settings.mode === 'ascii' || settings.mode === 'custom'
-  const columnMax = settings.mode === 'emoji' ? 52 : source?.kind === 'live' ? LIVE_COLUMN_CAP : 160
+  const isCraft = (CRAFT_IDS as readonly string[]).includes(settings.mode)
+  // Slider ceiling tracks the real per-mode / per-source cap so the UI and the
+  // commit-time clamp agree (craft canvases and emoji tiles cap lower than text).
+  const columnMax = maxColumnsForMode(settings.mode, source?.kind ?? null)
 
   return (
     <>
@@ -84,8 +89,20 @@ export function TreatmentPanel() {
         </div>
       )}
 
+      {settings.mode === 'stitch' && (
+        <div className="mt-6">
+          <SelectField id="aida-count" label="Aida count · stitches / inch" value={String(settings.aidaCount)} onChange={(value) => update('aidaCount', Number(value))}>
+            {AIDA_COUNTS.map((count) => <option key={count} value={count}>{count}-count</option>)}
+          </SelectField>
+          <p className="mt-1.5 text-[10px] text-zinc-400">Higher counts pack more stitches per inch, so the finished piece is smaller.</p>
+        </div>
+      )}
+
       <div className="mt-7 grid grid-cols-2 gap-3">
-        <SelectField id="dither" label="Dither" value={settings.dither} onChange={(value) => update('dither', value as DitherMode)}>
+        {/* Craft renderers quantize straight to their physical palette, so dither
+            and the color mode have no effect there; both are disabled to keep
+            every visible control load-bearing. */}
+        <SelectField id="dither" label="Dither" value={settings.dither} disabled={isCraft} onChange={(value) => update('dither', value as DitherMode)}>
           <optgroup label="Ordered">
             <option value="none">None</option>
             <option value="bayer">Bayer 4x4</option>
@@ -100,15 +117,18 @@ export function TreatmentPanel() {
             <option value="burkes">Burkes</option>
           </optgroup>
         </SelectField>
-        <SelectField id="color" label="Color" value={settings.colorMode} disabled={settings.mode === 'emoji'} onChange={(value) => update('colorMode', value as RenderSettings['colorMode'])}>
+        <SelectField id="color" label="Color" value={settings.colorMode} disabled={settings.mode === 'emoji' || isCraft} onChange={(value) => update('colorMode', value as RenderSettings['colorMode'])}>
           <option value="mono">Mono</option>
           <option value="source">Source</option>
           <option value="duotone">Duotone</option>
           <option value="palette">Palette</option>
         </SelectField>
       </div>
+      {isCraft && (
+        <p className="mt-1.5 text-[10px] text-zinc-400">This craft quantizes to its physical palette; dither and color mode do not apply.</p>
+      )}
 
-      {settings.colorMode === 'palette' && settings.mode !== 'emoji' && (
+      {settings.colorMode === 'palette' && settings.mode !== 'emoji' && !isCraft && (
         <div className="mt-4">
           <SelectField id="palette" label="Palette" value={settings.palette} onChange={(value) => update('palette', value)}>
             {PALETTE_IDS.map((id) => <option key={id} value={id}>{PALETTE_LABELS[id] ?? id}</option>)}
