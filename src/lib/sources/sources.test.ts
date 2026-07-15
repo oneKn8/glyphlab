@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { bannerDimensions } from './banner'
-import { cameraSampleSize, LIVE_COLUMN_CAP } from './camera'
-import { cappedFrameCount, frameDurationMs, MAX_ANIMATION_FRAMES } from './animated'
-import { clampFps, plannedFrameCount, DEFAULT_VIDEO_FPS, MAX_VIDEO_FPS } from './video'
+import { cameraSampleSize, LIVE_COLUMN_CAP, shouldAbortStart } from './camera'
+import { cappedFrameCount, decodeAnimatedImage, frameDurationMs, MAX_ANIMATION_BYTES, MAX_ANIMATION_FRAMES } from './animated'
+import {
+  clampFps,
+  extractVideoFrames,
+  isAtTime,
+  needsDurationProbe,
+  plannedFrameCount,
+  DEFAULT_VIDEO_FPS,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_FPS,
+} from './video'
 
 describe('bannerDimensions', () => {
   it('sizes to the widest line plus symmetric padding', () => {
@@ -95,5 +104,64 @@ describe('plannedFrameCount', () => {
   it('returns at least one frame for a valid clip', () => {
     expect(plannedFrameCount(0.05, 8)).toBe(1)
     expect(plannedFrameCount(0, 8)).toBe(1)
+  })
+
+  it('collapses a non-finite duration to a single frame', () => {
+    expect(plannedFrameCount(Number.POSITIVE_INFINITY, 8)).toBe(1)
+    expect(plannedFrameCount(Number.NaN, 8)).toBe(1)
+  })
+})
+
+describe('isAtTime', () => {
+  it('treats positions within the epsilon as already there', () => {
+    expect(isAtTime(0, 0)).toBe(true)
+    expect(isAtTime(0, 0.005)).toBe(true)
+    expect(isAtTime(2.5, 2.5)).toBe(true)
+  })
+
+  it('treats a meaningful gap as a real seek', () => {
+    expect(isAtTime(0, 0.5)).toBe(false)
+    expect(isAtTime(0, 0.01)).toBe(false)
+  })
+})
+
+describe('needsDurationProbe', () => {
+  it('flags non-finite or non-positive durations', () => {
+    expect(needsDurationProbe(Number.POSITIVE_INFINITY)).toBe(true)
+    expect(needsDurationProbe(Number.NaN)).toBe(true)
+    expect(needsDurationProbe(0)).toBe(true)
+    expect(needsDurationProbe(-1)).toBe(true)
+  })
+
+  it('accepts a finite positive duration', () => {
+    expect(needsDurationProbe(5)).toBe(false)
+    expect(needsDurationProbe(0.1)).toBe(false)
+  })
+})
+
+describe('shouldAbortStart', () => {
+  it('aborts when the generation token was invalidated', () => {
+    expect(shouldAbortStart(1, 2, 'requesting')).toBe(true)
+  })
+
+  it('aborts when the manager left the requesting state', () => {
+    expect(shouldAbortStart(1, 1, 'idle')).toBe(true)
+    expect(shouldAbortStart(1, 1, 'active')).toBe(true)
+  })
+
+  it('continues while the token is current and still requesting', () => {
+    expect(shouldAbortStart(1, 1, 'requesting')).toBe(false)
+  })
+})
+
+describe('source byte caps', () => {
+  it('rejects an oversized video before any decode work', async () => {
+    const oversized = { size: MAX_VIDEO_BYTES + 1, type: 'video/mp4' } as unknown as File
+    await expect(extractVideoFrames(oversized)).rejects.toThrow('over 80 MB')
+  })
+
+  it('rejects an oversized animation before buffering it', async () => {
+    const oversized = { size: MAX_ANIMATION_BYTES + 1, type: 'image/gif' } as unknown as File
+    await expect(decodeAnimatedImage(oversized)).rejects.toThrow('over 20 MB')
   })
 })

@@ -1,5 +1,5 @@
 import type { GlyphArtwork, GlyphCell, RenderSettings } from '../types'
-import { cellColor } from '../color'
+import { colorFromContext, createColorContext } from '../color'
 import { adjustSamples, createSamples, makeArtwork, targetDimensions } from '../sampling'
 
 // Structure-aware glyph matching. Each glyph is rasterized once into a small
@@ -41,7 +41,15 @@ const MEAN_WEIGHT = 0.35
 // corner (weight 1 - CENTER_FALLOFF).
 const CENTER_FALLOFF = 0.6
 
+// Center-weight grids depend only on the cell dimensions, which take a handful
+// of distinct values across a session, so memoize by dimension. The returned
+// array is treated as read-only by every caller.
+const centerWeightCache = new Map<string, number[]>()
+
 function centerWeights(width: number, height: number): number[] {
+  const key = `${width}x${height}`
+  const cached = centerWeightCache.get(key)
+  if (cached) return cached
   const cx = (width - 1) / 2
   const cy = (height - 1) / 2
   const norm = Math.hypot(cx, cy) || 1
@@ -52,6 +60,7 @@ function centerWeights(width: number, height: number): number[] {
       weights[y * width + x] = 1 - CENTER_FALLOFF * distance
     }
   }
+  centerWeightCache.set(key, weights)
   return weights
 }
 
@@ -103,6 +112,7 @@ export function renderStructural(
   for (const weight of weights) weightSum += weight
   const safeWeightSum = weightSum || 1
 
+  const colorContext = createColorContext(settings)
   const cell = new Array<number>(subgrid)
   const outputRows: GlyphCell[][] = []
   for (let cy = 0; cy < rows; cy += 1) {
@@ -154,7 +164,7 @@ export function renderStructural(
       }
       outputRow.push({
         char: atlas.chars[bestIndex],
-        color: cellColor(sample, settings),
+        color: colorFromContext(sample, colorContext),
         luminance: meanLuminance,
       })
     }
@@ -206,6 +216,32 @@ function rasterizeCoverage(char: string, cellWidth: number, cellHeight: number, 
   return grid
 }
 
+// Insertion-order LRU over a Map. A read refreshes the key to the newest
+// position; a write appends and evicts the oldest keys until the map is within
+// `limit`. Map preserves insertion order, so `keys().next()` is the oldest.
+// Pure and DOM-free, so eviction is unit-testable without a canvas.
+export function lruGet<K, V>(cache: Map<K, V>, key: K): V | undefined {
+  const value = cache.get(key)
+  if (value !== undefined) {
+    cache.delete(key)
+    cache.set(key, value)
+  }
+  return value
+}
+
+export function lruSet<K, V>(cache: Map<K, V>, key: K, value: V, limit: number): void {
+  cache.delete(key)
+  cache.set(key, value)
+  while (cache.size > limit) {
+    const oldest = cache.keys().next().value
+    if (oldest === undefined) break
+    cache.delete(oldest)
+  }
+}
+
+// Bound the atlas cache so a long session that cycles through many charsets,
+// cell sizes, or fonts cannot grow it without limit.
+const ATLAS_CACHE_LIMIT = 32
 const atlasCache = new Map<string, GlyphAtlas>()
 
 // Browser-side atlas build. Rasterizes each glyph once, normalizes coverage, and
@@ -218,10 +254,10 @@ export function buildGlyphAtlas(
   const cellHeight = Math.max(1, Math.round(opts.cellHeight ?? DEFAULT_CELL_HEIGHT))
   const font = opts.font ?? DEFAULT_FONT
   const fontKey = `${JSON.stringify(chars)}|${cellWidth}x${cellHeight}|${font}`
-  const cached = atlasCache.get(fontKey)
+  const cached = lruGet(atlasCache, fontKey)
   if (cached) return cached
   const rawGrids = chars.map((char) => rasterizeCoverage(char, cellWidth, cellHeight, font))
   const atlas = normalizeGlyphAtlas(chars, rawGrids, cellWidth, cellHeight, fontKey)
-  atlasCache.set(fontKey, atlas)
+  lruSet(atlasCache, fontKey, atlas, ATLAS_CACHE_LIMIT)
   return atlas
 }

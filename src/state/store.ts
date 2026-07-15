@@ -189,6 +189,9 @@ export interface StoreValue {
   applyMessageTarget: (target: MessageTarget) => void
   setDragActive: (value: boolean) => void
   setPreviewMode: (mode: PreviewMode) => void
+  // Thin status setter, so a caller outside the store (e.g. the motion export
+  // panel) can report a terminal status through the single aria-live region.
+  setStatus: (message: string) => void
   loadFile: (file?: File) => Promise<void>
   loadVideo: (file?: File) => Promise<void>
   loadBanner: (text: string) => void

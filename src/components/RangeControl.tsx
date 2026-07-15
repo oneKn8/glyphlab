@@ -21,7 +21,7 @@ export function RangeControl({
     <div>
       <div className="mb-2 flex items-center justify-between gap-4">
         <label htmlFor={id} className="text-xs font-medium text-zinc-300">{label}</label>
-        <output htmlFor={id} className="font-mono text-[11px] tabular-nums text-zinc-400">
+        <output htmlFor={id} aria-live="off" className="font-mono text-[11px] tabular-nums text-zinc-400">
           {value}{suffix}
         </output>
       </div>

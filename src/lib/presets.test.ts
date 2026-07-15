@@ -137,6 +137,44 @@ describe('named presets', () => {
   })
 })
 
+describe('poisoned storage is sanitized on load', () => {
+  it('sanitizes a poisoned preset to legal values instead of surfacing it raw', () => {
+    const store = fakeStore()
+    setPresetStore(store)
+    store.setItem(
+      'glyphlab.presets.v1',
+      JSON.stringify({
+        version: 1,
+        presets: [{ name: 'Evil', settings: { mode: 'rootkit', columns: 100000, gamma: 1e9, palette: 'nope' }, savedAt: 1 }],
+      }),
+    )
+    const loaded = loadPreset('Evil')!
+    expect(loaded.mode).toBe(DEFAULT_SETTINGS.mode)
+    expect(loaded.columns).toBeLessThanOrEqual(160)
+    expect(loaded.columns).toBeGreaterThanOrEqual(8)
+    expect(loaded.gamma).toBeLessThanOrEqual(4)
+    expect(loaded.palette).toBe(DEFAULT_SETTINGS.palette)
+  })
+
+  it('drops entries without a string name and caps the loaded list at 100', () => {
+    const store = fakeStore()
+    setPresetStore(store)
+    const presets: unknown[] = [
+      { name: 'Bogus', settings: { mode: 'nope', columns: 99999 }, savedAt: 1 },
+      { name: 42, settings: DEFAULT_SETTINGS, savedAt: 2 },
+    ]
+    for (let i = 0; i < 150; i += 1) presets.push({ name: `P${i}`, settings: DEFAULT_SETTINGS, savedAt: i })
+    store.setItem('glyphlab.presets.v1', JSON.stringify({ version: 1, presets }))
+    const list = listPresets()
+    expect(list.length).toBeLessThanOrEqual(100)
+    expect(list.every((p) => typeof p.name === 'string')).toBe(true)
+    // The valid-name-but-hostile-settings entry survives with sanitized values.
+    const bogus = list.find((p) => p.name === 'Bogus')!
+    expect(bogus.settings.mode).toBe(DEFAULT_SETTINGS.mode)
+    expect(bogus.settings.columns).toBeLessThanOrEqual(160)
+  })
+})
+
 describe('per-mode memory', () => {
   it('remembers and recalls settings per mode', () => {
     setPresetStore(fakeStore())

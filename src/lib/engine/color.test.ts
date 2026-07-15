@@ -3,6 +3,8 @@ import { DEFAULT_SETTINGS, type RenderSettings, type Sample } from './types'
 import {
   ANSI_16,
   cellColor,
+  colorFromContext,
+  createColorContext,
   GAMEBOY,
   nearestInPalette,
   nearestXterm256,
@@ -95,5 +97,28 @@ describe('cellColor', () => {
   it('falls back to xterm256 for an unknown palette id', () => {
     const color = cellColor(sample(0, 0, 0), settings({ colorMode: 'palette', palette: 'does-not-exist' }))
     expect(color).toBe('rgb(0 0 0)')
+  })
+})
+
+describe('color context', () => {
+  // The per-render context must be a pure factoring of cellColor: for every mode
+  // and sample, colorFromContext(sample, createColorContext(s)) === cellColor(sample, s).
+  const samples = [sample(240, 250, 40), sample(0, 0, 0), sample(120, 60, 200), sample(255, 255, 255)]
+  const configs: Array<Partial<RenderSettings>> = [
+    { colorMode: 'mono', foreground: '#abcdef' },
+    { colorMode: 'source' },
+    { colorMode: 'duotone', foreground: '#f4f4f5', background: '#0c0d0d' },
+    { colorMode: 'palette', palette: 'gameboy' },
+    { colorMode: 'palette', palette: 'xterm256' },
+  ]
+
+  it('matches cellColor for every mode and sample', () => {
+    for (const overrides of configs) {
+      const config = settings(overrides)
+      const context = createColorContext(config)
+      for (const s of samples) {
+        expect(colorFromContext(s, context)).toBe(cellColor(s, config))
+      }
+    }
   })
 })

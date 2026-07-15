@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Component, useState, type ReactNode } from 'react'
 import { useStore } from './state/store'
 import { StoreProvider } from './state/StoreProvider'
 import { StatusBar } from './components/StatusBar'
@@ -9,6 +9,59 @@ import { StyleGallery } from './components/StyleGallery'
 import { PresetsPanel } from './components/PresetsPanel'
 import { ExportPanel } from './components/ExportPanel'
 import { AboutPanel } from './components/AboutPanel'
+
+// Last-resort recovery: clear only this app's own localStorage keys so a poisoned
+// session or preset that somehow slipped past the settings guard cannot wedge the
+// workbench across reloads. Nothing else in storage is touched.
+function clearWorkbenchStorage() {
+  try {
+    const keys: string[] = []
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const key = window.localStorage.key(index)
+      if (key && key.startsWith('glyphlab.')) keys.push(key)
+    }
+    for (const key of keys) window.localStorage.removeItem(key)
+  } catch {
+    // Storage may be unavailable; the reload alone still resets in-memory state.
+  }
+}
+
+// A class boundary is the only way to catch render-phase errors. It renders a
+// plain fallback with a single recovery action rather than a white screen.
+class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state: { failed: boolean } = { failed: false }
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true }
+  }
+
+  private handleReset = () => {
+    clearWorkbenchStorage()
+    window.location.reload()
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="grid min-h-dvh place-items-center bg-[#0c0d0d] p-6 text-zinc-100">
+        <div className="max-w-md border border-zinc-800 bg-zinc-950 p-8 text-center">
+          <h1 className="text-balance text-lg font-bold">The workbench hit a snag</h1>
+          <p className="mt-2 text-pretty text-sm leading-6 text-zinc-400">
+            Something in your saved settings could not be loaded. Reset the workbench to clear stored settings and start
+            fresh. Your images were never uploaded, and nothing else on this device is affected.
+          </p>
+          <button
+            type="button"
+            className="mt-5 bg-amber-400 px-4 py-2 text-sm font-bold text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+            onClick={this.handleReset}
+          >
+            Reset workbench
+          </button>
+        </div>
+      </div>
+    )
+  }
+}
 
 function Workbench() {
   const { handlePaste } = useStore()
@@ -37,8 +90,10 @@ function Workbench() {
 
 export default function App() {
   return (
-    <StoreProvider>
-      <Workbench />
-    </StoreProvider>
+    <ErrorBoundary>
+      <StoreProvider>
+        <Workbench />
+      </StoreProvider>
+    </ErrorBoundary>
   )
 }

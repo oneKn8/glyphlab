@@ -1,5 +1,5 @@
 import type { Dimensions, GlyphArtwork, GlyphCell, RenderSettings } from '../types'
-import { cellColor } from '../color'
+import { colorFromContext, createColorContext } from '../color'
 import { adjustSamples, createSamples, makeArtwork } from '../sampling'
 import { ditherLuminance } from '../dither'
 
@@ -14,6 +14,7 @@ export function renderBraille(image: ImageData, settings: RenderSettings, dims: 
   const { columns, rows } = dims
   const samples = adjustSamples(createSamples(image, columns * 2, rows * 4, settings), settings)
   const values = ditherLuminance(samples, settings, 2)
+  const colorContext = createColorContext(settings)
   const outputRows: GlyphCell[][] = []
 
   for (let cellY = 0; cellY < rows; cellY += 1) {
@@ -40,7 +41,7 @@ export function renderBraille(image: ImageData, settings: RenderSettings, dims: 
       const sample = { r: r / 8, g: g / 8, b: b / 8, a: 255, luminance: luminance / 8 }
       outputRow.push({
         char: String.fromCodePoint(0x2800 + bits),
-        color: cellColor(sample, settings),
+        color: colorFromContext(sample, colorContext),
         luminance: sample.luminance,
       })
     }

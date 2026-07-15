@@ -5,6 +5,7 @@ import { fitWithin, type GlyphAnimation } from '../animation'
 // must feature-detect and fall back to the single-frame still path.
 
 export const MAX_ANIMATION_FRAMES = 240
+export const MAX_ANIMATION_BYTES = 20 * 1024 * 1024
 export const SOURCE_MAX_SIDE = 1400
 const DEFAULT_FRAME_MS = 100
 
@@ -27,6 +28,10 @@ export function cappedFrameCount(total: number, cap = MAX_ANIMATION_FRAMES): num
 }
 
 export async function decodeAnimatedImage(file: File): Promise<GlyphAnimation> {
+  // Cap before touching arrayBuffer/ImageDecoder: a 250 MB GIF would otherwise
+  // buffer the whole file and decode hundreds of full-resolution frames into
+  // memory. Mirrors the still-image guard in still.ts.
+  if (file.size > MAX_ANIMATION_BYTES) throw new Error('That animation is over 20 MB. Choose a smaller file.')
   if (!isAnimatedIngestSupported()) {
     throw new Error('This browser cannot decode animated images. The first frame will be used instead.')
   }

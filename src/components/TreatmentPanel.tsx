@@ -57,7 +57,7 @@ export function TreatmentPanel() {
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-[10px] text-zinc-600">Structure matches glyph shapes to local detail, not just tone.</p>
+          <p className="mt-1.5 text-[10px] text-zinc-400">Structure matches glyph shapes to local detail, not just tone.</p>
         </div>
       )}
 
@@ -155,7 +155,7 @@ export function TreatmentPanel() {
             </p>
           </div>
         )}
-        <p className="mt-2 text-pretty text-[10px] leading-4 text-zinc-600">
+        <p className="mt-2 text-pretty text-[10px] leading-4 text-zinc-400">
           Text fit is estimated. Copy Image is the pixel-perfect choice across Apple devices.
           {source?.kind === 'animation' && ' On animations this targets the current frame’s text export.'}
         </p>

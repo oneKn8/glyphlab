@@ -108,6 +108,24 @@ describe('computeFidelity', () => {
     expect(result.score).toBe(0)
   })
 
+  it('scores near zero for a render made with invert on', () => {
+    // The reference is sampled with invert forced off, so an inverted render
+    // anti-correlates with the true source tone and reads as no fidelity.
+    const invertCfg = settings({ mode: 'ascii', columns: 24, invert: true })
+    const artwork = renderGlyphs(source, invertCfg)
+    const result = computeFidelity(artwork, source, invertCfg)
+    expect(result.correlation).toBeLessThan(-0.9)
+    expect(result.score).toBe(0)
+    expect(result.label).toBe('No correspondence')
+  })
+
+  it('is unchanged with invert off: a faithful render still scores 100', () => {
+    const artwork = renderGlyphs(source, cfg)
+    const result = computeFidelity(artwork, source, cfg)
+    expect(result.score).toBe(100)
+    expect(result.correlation).toBeCloseTo(1, 6)
+  })
+
   it('handles a zero-cell artwork without throwing', () => {
     const empty: GlyphArtwork = { rows: [], text: '', columns: 0, rowCount: 0, sourceAspect: 1 }
     const result = computeFidelity(empty, source, cfg)

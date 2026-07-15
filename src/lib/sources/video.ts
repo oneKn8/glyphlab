@@ -11,6 +11,14 @@ export const DEFAULT_VIDEO_FPS = 8
 export const MAX_VIDEO_FPS = 15
 const SOURCE_MAX_SIDE = 1400
 const SEEK_TIMEOUT_MS = 10_000
+// How close currentTime must be to the requested time to count as already
+// there. Seeking to (essentially) the current position never fires 'seeked' in
+// some browsers, so we resolve on the next tick instead of waiting for an event
+// that will not come (the seek-to-0 hang on the very first frame).
+export const SEEK_EPSILON = 0.01
+// How long to force a probe seek when duration reports non-finite (streamed or
+// fragmented files, including our own WebM exports) before giving up.
+const DURATION_PROBE_TIMEOUT_MS = 3_000
 
 export interface VideoExtractOptions {
   fps?: number
@@ -30,6 +38,18 @@ export function plannedFrameCount(durationSeconds: number, fps: number, cap = MA
   return Math.min(cap, Math.max(1, count))
 }
 
+// True when the element's currentTime is already at (within an epsilon of) the
+// requested seek target.
+export function isAtTime(currentTime: number, target: number): boolean {
+  return Math.abs(currentTime - target) < SEEK_EPSILON
+}
+
+// True when a reported duration is unusable for frame planning (Infinity or NaN
+// from a streamed/fragmented file) and must be resolved by a probe seek.
+export function needsDurationProbe(duration: number): boolean {
+  return !Number.isFinite(duration) || duration <= 0
+}
+
 function loadMetadata(video: HTMLVideoElement): Promise<void> {
   return new Promise((resolve, reject) => {
     const onError = () => reject(new Error('That video could not be decoded. Try a different file.'))
@@ -38,8 +58,19 @@ function loadMetadata(video: HTMLVideoElement): Promise<void> {
   })
 }
 
+function nextTick(callback: () => void): void {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => callback())
+  else queueMicrotask(callback)
+}
+
 function seekTo(video: HTMLVideoElement, time: number): Promise<void> {
   return new Promise((resolve, reject) => {
+    // Already at the target: 'seeked' will not fire, so settle on the next tick
+    // (giving the element a beat) rather than hanging until the timeout.
+    if (isAtTime(video.currentTime, time)) {
+      nextTick(resolve)
+      return
+    }
     const timer = window.setTimeout(() => reject(new Error('Timed out reading a video frame.')), SEEK_TIMEOUT_MS)
     const onSeeked = () => {
       window.clearTimeout(timer)
@@ -48,6 +79,39 @@ function seekTo(video: HTMLVideoElement, time: number): Promise<void> {
     video.addEventListener('seeked', onSeeked, { once: true })
     video.currentTime = time
   })
+}
+
+// Some containers report duration as Infinity/NaN until the element is forced to
+// the end. Seeking far past the end makes the browser compute the real duration,
+// delivered via 'durationchange'/'seeked'; we then seek back to the start so
+// frame extraction begins at 0. Returns 0 if it stays unresolved.
+async function resolveDuration(video: HTMLVideoElement): Promise<number> {
+  if (!needsDurationProbe(video.duration)) return video.duration
+
+  await new Promise<void>((resolve) => {
+    let settled = false
+    let timer = 0
+    const finish = () => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timer)
+      video.removeEventListener('durationchange', onChange)
+      video.removeEventListener('seeked', onSeeked)
+      resolve()
+    }
+    const onChange = () => {
+      if (!needsDurationProbe(video.duration)) finish()
+    }
+    const onSeeked = () => finish()
+    timer = window.setTimeout(finish, DURATION_PROBE_TIMEOUT_MS)
+    video.addEventListener('durationchange', onChange)
+    video.addEventListener('seeked', onSeeked)
+    video.currentTime = 1e7
+  })
+
+  const resolved = needsDurationProbe(video.duration) ? 0 : video.duration
+  await seekTo(video, 0)
+  return resolved
 }
 
 export async function extractVideoFrames(file: File, options: VideoExtractOptions = {}): Promise<GlyphAnimation> {
@@ -72,7 +136,7 @@ export async function extractVideoFrames(file: File, options: VideoExtractOption
 
   try {
     await loadMetadata(video)
-    const duration = video.duration
+    const duration = await resolveDuration(video)
     const total = plannedFrameCount(duration, fps, cap)
     const step = 1 / fps
     const frameMs = Math.round(1000 / fps)

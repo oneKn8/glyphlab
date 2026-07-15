@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { artworkToAnsi, artworkToHtml, artworkToSvg, toMarkdownFence } from './exporters'
+import { GLYPH_CELL_ASPECT, GLYPH_LINE_HEIGHT } from './raster'
 import type { GlyphArtwork, GlyphCell } from './glyph-engine'
 
 const artwork: GlyphArtwork = {
@@ -35,6 +36,23 @@ describe('exporters', () => {
     const svg = artworkToSvg(artwork, '#000000')
     expect(svg).toContain('&lt;')
     expect(svg).toContain('<svg')
+  })
+
+  it('sizes SVG cells from the shared glyph metrics', () => {
+    const art = makeArtwork([[cell('a', 'rgb(0 0 0)'), cell('b', 'rgb(0 0 0)')]])
+    const fontSize = 14
+    const cellWidth = fontSize * GLYPH_CELL_ASPECT
+    const lineHeight = fontSize * GLYPH_LINE_HEIGHT
+    const width = Math.ceil(2 * cellWidth + fontSize * 2)
+    const height = Math.ceil(1 * lineHeight + fontSize * 2)
+    const svg = artworkToSvg(art, '#000000', fontSize)
+    expect(svg).toContain(`width="${width}"`)
+    expect(svg).toContain(`height="${height}"`)
+  })
+
+  it('derives the HTML export line-height from the shared metric', () => {
+    const html = artworkToHtml(makeArtwork([[cell('a', 'rgb(0 0 0)')]]), '#000000')
+    expect(html).toContain(`14px/${GLYPH_LINE_HEIGHT} "IBM Plex Mono"`)
   })
 })
 

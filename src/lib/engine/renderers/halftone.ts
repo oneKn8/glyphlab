@@ -1,5 +1,5 @@
 import type { Dimensions, GlyphArtwork, GlyphCell, RenderSettings } from '../types'
-import { cellColor } from '../color'
+import { colorFromContext, createColorContext } from '../color'
 import { adjustSamples, createSamples, makeArtwork } from '../sampling'
 
 // Classic 8x8 clustered-dot (45-degree screen) ordered matrix, values 0..63.
@@ -24,6 +24,7 @@ export function renderHalftone(image: ImageData, settings: RenderSettings, dims:
   const samples = adjustSamples(createSamples(image, columns, rows, settings), settings)
   const levels = HALFTONE_RAMP.length
   const maxIndex = levels - 1
+  const colorContext = createColorContext(settings)
 
   const outputRows = samples.map((row, y) => row.map((sample, x): GlyphCell => {
     // Multi-level ordered dithering: the clustered matrix decides the fractional
@@ -35,7 +36,7 @@ export function renderHalftone(image: ImageData, settings: RenderSettings, dims:
     const index = Math.min(maxIndex, frac > threshold ? base + 1 : base)
     return {
       char: HALFTONE_RAMP[index],
-      color: cellColor(sample, settings),
+      color: colorFromContext(sample, colorContext),
       luminance: sample.luminance,
     }
   }))

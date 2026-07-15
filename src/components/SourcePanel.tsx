@@ -11,19 +11,19 @@ function SourceSummary() {
   if (!source) return null
   if (source.kind === 'live') {
     return (
-      <p className="mt-1 font-mono text-[10px] tabular-nums text-zinc-500">
+      <p className="mt-1 font-mono text-[10px] tabular-nums text-zinc-400">
         Live · {source.width || '—'} x {source.height || '—'} px
       </p>
     )
   }
   if (source.kind === 'animation') {
     return (
-      <p className="mt-1 font-mono text-[10px] tabular-nums text-zinc-500">
+      <p className="mt-1 font-mono text-[10px] tabular-nums text-zinc-400">
         {source.frames.length} frames · {source.width} x {source.height} px
       </p>
     )
   }
-  return <p className="mt-1 font-mono text-[10px] tabular-nums text-zinc-500">{source.width} x {source.height} px</p>
+  return <p className="mt-1 font-mono text-[10px] tabular-nums text-zinc-400">{source.width} x {source.height} px</p>
 }
 
 function SourceThumb() {
@@ -81,7 +81,7 @@ export function SourcePanel() {
           <button className="w-full py-5 text-center" type="button" onClick={() => fileInputRef.current?.click()}>
             <Upload aria-hidden="true" className="mx-auto size-5 text-amber-400" />
             <span className="mt-3 block text-sm font-semibold">Drop or choose an image</span>
-            <span className="mt-1 block text-xs text-zinc-500">PNG, JPEG, WebP, GIF · 20 MB max</span>
+            <span className="mt-1 block text-xs text-zinc-400">PNG, JPEG, WebP, GIF · 20 MB max</span>
           </button>
         )}
         <input
@@ -93,7 +93,7 @@ export function SourcePanel() {
           aria-label="Choose source image or animation"
         />
       </div>
-      <p className="mt-2 text-[11px] text-zinc-600">Drop, browse, or paste. Animated GIF and WebP play in the timeline.</p>
+      <p className="mt-2 text-[11px] text-zinc-400">Drop, browse, or paste. Animated GIF and WebP play in the timeline.</p>
 
       <div className="mt-3 grid grid-cols-3 gap-2">
         <button
@@ -139,7 +139,7 @@ export function SourcePanel() {
         </p>
       )}
       {cameraState === 'unavailable' && (
-        <p className="mt-2 flex gap-2 text-pretty text-[11px] text-zinc-500" role="alert">
+        <p className="mt-2 flex gap-2 text-pretty text-[11px] text-zinc-400" role="alert">
           <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           No camera is available on this device.
         </p>
@@ -192,7 +192,7 @@ export function SourcePanel() {
             <button
               key={demo}
               type="button"
-              className="border border-zinc-800 px-2 py-1.5 text-[10px] capitalize text-zinc-500 hover:border-zinc-600 hover:text-zinc-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+              className="border border-zinc-800 px-2 py-1.5 text-[10px] capitalize text-zinc-400 hover:border-zinc-600 hover:text-zinc-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
               onClick={() => loadDemo(demo)}
             >
               {demo}

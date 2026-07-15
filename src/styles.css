@@ -49,9 +49,22 @@ input[type="checkbox"]:not(:disabled) {
 }
 
 /* Square thumb on a hairline track: the slider follows the same rectilinear
-   language as every other control instead of the default rounded knob. */
+   language as every other control instead of the default rounded knob. The
+   input box itself is 24px tall so the whole strip is a comfortable pointer
+   target (WCAG 2.5.8), while the visible track stays a 2px hairline drawn on
+   the runnable-track pseudo-element and vertically centered in that box. */
 .range {
   appearance: none;
+  height: 24px;
+  background: transparent;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 2px;
+  background: #3f3f46;
+}
+
+.range::-moz-range-track {
   height: 2px;
   background: #3f3f46;
 }
@@ -60,6 +73,8 @@ input[type="checkbox"]:not(:disabled) {
   appearance: none;
   width: 14px;
   height: 14px;
+  /* Pull the thumb back over the 2px track so it is centered: (2 - 14) / 2. */
+  margin-top: -6px;
   border: 3px solid #0c0d0d;
   border-radius: 0;
   background: #fbbf24;

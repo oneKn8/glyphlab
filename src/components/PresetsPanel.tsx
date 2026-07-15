@@ -43,7 +43,7 @@ export function PresetsPanel() {
       </div>
 
       {presets.length === 0 ? (
-        <p className="mt-3 text-[11px] text-zinc-600">No saved presets yet. Settings also autosave and restore on reload.</p>
+        <p className="mt-3 text-[11px] text-zinc-400">No saved presets yet. Settings also autosave and restore on reload.</p>
       ) : (
         <ul className="mt-3 space-y-1.5">
           {presets.map((preset) => (
@@ -57,7 +57,7 @@ export function PresetsPanel() {
               </button>
               <button
                 type="button"
-                className="flex shrink-0 items-center gap-1 border border-zinc-800 px-1.5 py-1 text-[10px] text-zinc-500 hover:border-red-500/60 hover:text-red-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+                className="flex shrink-0 items-center gap-1 border border-zinc-800 px-1.5 py-1 text-[10px] text-zinc-400 hover:border-red-500/60 hover:text-red-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
                 onClick={() => removePreset(preset.name)}
                 aria-label={`Delete preset ${preset.name}`}
               >

@@ -44,7 +44,7 @@ export function StyleGallery() {
           </button>
         ))}
       </div>
-      <p className="mt-2 text-[10px] text-zinc-600">Thumbnails render from your current source. Applying a look is undoable.</p>
+      <p className="mt-2 text-[10px] text-zinc-400">Thumbnails render from your current source. Applying a look is undoable.</p>
     </div>
   )
 }

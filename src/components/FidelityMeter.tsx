@@ -25,7 +25,7 @@ export function FidelityMeter() {
       title={explanation}
     >
       <Activity aria-hidden="true" className="size-3.5 text-zinc-500" />
-      <span className="hidden text-[10px] font-semibold uppercase tracking-wide text-zinc-500 sm:inline">Fidelity</span>
+      <span className="hidden text-[10px] font-semibold uppercase tracking-wide text-zinc-400 sm:inline">Fidelity</span>
       <span className="h-1.5 w-14 overflow-hidden border border-zinc-800 bg-zinc-900" aria-hidden="true">
         <span className="block h-full bg-amber-400" style={{ width: `${fidelity.score}%` }} />
       </span>

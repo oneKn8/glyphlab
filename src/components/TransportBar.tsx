@@ -62,7 +62,7 @@ export function TransportBar() {
         <Repeat aria-hidden="true" className="size-3.5" /> Loop
       </button>
 
-      {fps > 0 && <span className="font-mono text-[10px] tabular-nums text-zinc-600">{fps} fps ingest</span>}
+      {fps > 0 && <span className="font-mono text-[10px] tabular-nums text-zinc-400">{fps} fps ingest</span>}
     </div>
   )
 }

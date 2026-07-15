@@ -1,16 +1,19 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { FileImage, Radio } from 'lucide-react'
 import { cn } from '../lib/cn'
 import type { GlyphArtwork } from '../lib/glyph-engine'
 import { renderGlyphs } from '../lib/glyph-engine'
-import { drawArtworkToCanvas } from '../lib/raster'
+import { drawArtworkToCanvas, GLYPH_CELL_ASPECT } from '../lib/raster'
 import { clampFrameIndex } from '../lib/animation'
 import { useStore } from '../state/store'
 import { FidelityMeter } from './FidelityMeter'
 import { TransportBar } from './TransportBar'
 
-function ArtworkPreview({ artwork, background }: { artwork: GlyphArtwork; background: string }) {
-  const fontSize = Math.max(5, Math.min(13, 760 / Math.max(1, artwork.columns) / 0.62))
+// Memoized: the span grid can be thousands of nodes, so it must re-render only
+// when the artwork or background actually changes, not on every store tick
+// (message target, status, action error) that re-renders the preview shell.
+const ArtworkPreview = memo(function ArtworkPreview({ artwork, background }: { artwork: GlyphArtwork; background: string }) {
+  const fontSize = Math.max(5, Math.min(13, 760 / Math.max(1, artwork.columns) / GLYPH_CELL_ASPECT))
   return (
     <div
       className="min-w-max select-text font-mono leading-none"
@@ -26,7 +29,7 @@ function ArtworkPreview({ artwork, background }: { artwork: GlyphArtwork; backgr
       ))}
     </div>
   )
-}
+})
 
 const CANVAS_CLASS = 'max-h-[70dvh] max-w-full border border-zinc-700 object-contain shadow-2xl'
 
@@ -100,7 +103,7 @@ export function PreviewStage() {
         <div className="min-w-0">
           <h1 className="text-balance text-sm font-bold">Signal preview</h1>
           {artwork && (
-            <p className="mt-0.5 font-mono text-[10px] tabular-nums text-zinc-500">
+            <p className="mt-0.5 font-mono text-[10px] tabular-nums text-zinc-400">
               {artwork.columns} cols x {artwork.rowCount} rows · {artwork.columns * artwork.rowCount} cells
             </p>
           )}
@@ -112,7 +115,7 @@ export function PreviewStage() {
               <button
                 type="button"
                 key={view}
-                className={cn('px-3 py-1.5 text-[11px] font-semibold capitalize focus-visible:outline-2 focus-visible:outline-amber-400', previewMode === view ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-500')}
+                className={cn('px-3 py-1.5 text-[11px] font-semibold capitalize focus-visible:outline-2 focus-visible:outline-amber-400', previewMode === view ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-400')}
                 onClick={() => setPreviewMode(view)}
                 aria-pressed={previewMode === view}
               >
@@ -130,7 +133,7 @@ export function PreviewStage() {
           <div className="max-w-sm border border-zinc-800 bg-zinc-950 p-8 text-center">
             <FileImage aria-hidden="true" className="mx-auto size-8 text-zinc-600" />
             <h2 className="mt-4 text-balance text-lg font-bold">Feed the rasterizer</h2>
-            <p className="mt-2 text-pretty text-sm leading-6 text-zinc-500">Choose an image, animation, video, camera, or banner to begin generating editable art.</p>
+            <p className="mt-2 text-pretty text-sm leading-6 text-zinc-400">Choose an image, animation, video, camera, or banner to begin generating editable art.</p>
             <button className="mt-5 bg-amber-400 px-4 py-2 text-sm font-bold text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" type="button" onClick={() => fileInputRef.current?.click()}>
               Choose image
             </button>
@@ -140,7 +143,7 @@ export function PreviewStage() {
             <canvas ref={liveCanvasRef} className={CANVAS_CLASS} aria-label="Live camera glyph preview" />
             {!cameraFrameRef.current && (
               <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
-                <p className="flex items-center gap-2 text-xs text-zinc-500"><Radio aria-hidden="true" className="size-4" /> Waiting for the camera…</p>
+                <p className="flex items-center gap-2 text-xs text-zinc-400"><Radio aria-hidden="true" className="size-4" /> Waiting for the camera…</p>
               </div>
             )}
           </div>

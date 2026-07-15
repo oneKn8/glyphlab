@@ -1,4 +1,4 @@
-import type { RenderSettings, Sample } from './types'
+import type { ColorMode, RenderSettings, Sample } from './types'
 
 export interface Rgb {
   r: number
@@ -245,17 +245,43 @@ export function resolvePalette(id: string): PaletteEntry[] {
   return PALETTES[id] ?? XTERM_256
 }
 
-export function cellColor(sample: Sample, settings: RenderSettings) {
-  if (settings.colorMode === 'source') return cssRgb(sample.r, sample.g, sample.b)
-  if (settings.colorMode === 'duotone') {
-    const background = hexToRgb(settings.background)
-    const foreground = hexToRgb(settings.foreground)
-    const mixed = mixColor(background, foreground, sample.luminance)
+// Per-render color state. The duotone endpoints and the resolved palette depend
+// only on settings, not on the cell, so parsing/resolving them once per render
+// (via createColorContext) removes a hex parse and a palette lookup from the
+// hot per-cell path.
+export interface ColorContext {
+  mode: ColorMode
+  foreground: string
+  duotoneBackground: Rgb
+  duotoneForeground: Rgb
+  palette: PaletteEntry[]
+}
+
+export function createColorContext(settings: RenderSettings): ColorContext {
+  return {
+    mode: settings.colorMode,
+    foreground: settings.foreground,
+    duotoneBackground: hexToRgb(settings.background),
+    duotoneForeground: hexToRgb(settings.foreground),
+    palette: resolvePalette(settings.palette),
+  }
+}
+
+export function colorFromContext(sample: Sample, context: ColorContext): string {
+  if (context.mode === 'source') return cssRgb(sample.r, sample.g, sample.b)
+  if (context.mode === 'duotone') {
+    const mixed = mixColor(context.duotoneBackground, context.duotoneForeground, sample.luminance)
     return cssRgb(mixed.r, mixed.g, mixed.b)
   }
-  if (settings.colorMode === 'palette') {
-    const entry = nearestInPalette({ r: sample.r, g: sample.g, b: sample.b }, resolvePalette(settings.palette))
+  if (context.mode === 'palette') {
+    const entry = nearestInPalette({ r: sample.r, g: sample.g, b: sample.b }, context.palette)
     return cssRgb(entry.r, entry.g, entry.b)
   }
-  return settings.foreground
+  return context.foreground
+}
+
+// Single-cell convenience that builds the context inline. Renderers should build
+// the context once per render and call colorFromContext per cell instead.
+export function cellColor(sample: Sample, settings: RenderSettings): string {
+  return colorFromContext(sample, createColorContext(settings))
 }

@@ -33,6 +33,21 @@ export function isCameraSupported(): boolean {
   return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 }
 
+// A pending start() must be abandoned when the manager was stopped (its
+// generation token bumped) or otherwise left the 'requesting' state before an
+// async acquire (getUserMedia / video.play) resolved. Pure so the cancellation
+// decision can be unit-tested without a DOM.
+export function shouldAbortStart(capturedGeneration: number, currentGeneration: number, currentState: CameraState): boolean {
+  return capturedGeneration !== currentGeneration || currentState !== 'requesting'
+}
+
+// Stop every track on a stream so the OS camera indicator turns off. Not pure
+// (calls track.stop), but a trivial shared teardown used by both the abort
+// paths and stop().
+function releaseStream(stream: MediaStream): void {
+  for (const track of stream.getTracks()) track.stop()
+}
+
 export class CameraManager {
   private state: CameraState = 'idle'
   private stream: MediaStream | null = null
@@ -41,6 +56,9 @@ export class CameraManager {
   private context: CanvasRenderingContext2D | null = null
   private rafId = 0
   private target: { width: number; height: number } | null = null
+  // Incremented by stop() to invalidate any in-flight start(). start() captures
+  // the value at entry and re-checks it after every await.
+  private generation = 0
   private readonly callbacks: CameraCallbacks
 
   constructor(callbacks: CameraCallbacks = {}) {
@@ -68,18 +86,34 @@ export class CameraManager {
       return
     }
 
+    const generation = this.generation
     this.setState('requesting')
+
+    let stream: MediaStream
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640 } })
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640 } })
     } catch (error) {
+      // Stopped while the permission prompt was open: nothing was acquired, so
+      // swallow the rejection instead of flipping to denied/unavailable.
+      if (shouldAbortStart(generation, this.generation, this.state)) return
       this.handleAcquireError(error)
       return
     }
 
+    // Stopped during the permission prompt (the stream resolved after stop()):
+    // release the just-granted stream so the camera indicator turns back off,
+    // and never go active or start the sample loop.
+    if (shouldAbortStart(generation, this.generation, this.state)) {
+      releaseStream(stream)
+      return
+    }
+
+    this.stream = stream
+
     const video = document.createElement('video')
     video.muted = true
     video.playsInline = true
-    video.srcObject = this.stream
+    video.srcObject = stream
     this.video = video
 
     const canvas = document.createElement('canvas')
@@ -99,17 +133,25 @@ export class CameraManager {
       // Autoplay can reject even with a live track; sampling still works.
     }
 
+    // Stopped during video.play(): stop() has already released the stream and
+    // cleared the elements, so bail without going active or starting sampling.
+    if (shouldAbortStart(generation, this.generation, this.state)) return
+
     this.setState('active')
     this.rafId = requestAnimationFrame(this.sample)
   }
 
   stop(): void {
+    // Invalidate any in-flight start() first, even before a stream exists, so a
+    // permission prompt that resolves after stop() releases its stream instead
+    // of leaving the camera live and the indicator on.
+    this.generation += 1
     if (this.rafId) {
       cancelAnimationFrame(this.rafId)
       this.rafId = 0
     }
     if (this.stream) {
-      for (const track of this.stream.getTracks()) track.stop()
+      releaseStream(this.stream)
       this.stream = null
     }
     if (this.video) {

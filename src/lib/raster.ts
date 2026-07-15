@@ -19,11 +19,17 @@ export interface RasterMetrics {
   padding: number
 }
 
+// Canonical monospace cell geometry. Every surface that lays glyphs out
+// synthetically (canvas raster, SVG export, HTML export, DOM preview sizing)
+// must derive from these two ratios so they cannot drift apart.
+export const GLYPH_CELL_ASPECT = 0.62
+export const GLYPH_LINE_HEIGHT = 1.12
+
 // Pure geometry for an artwork at a given scale. Testable without a canvas.
 export function artworkMetrics(artwork: GlyphArtwork, scale = 2): RasterMetrics {
   const fontSize = 14 * scale
-  const cellWidth = fontSize * 0.62
-  const lineHeight = fontSize * 1.12
+  const cellWidth = fontSize * GLYPH_CELL_ASPECT
+  const lineHeight = fontSize * GLYPH_LINE_HEIGHT
   const padding = fontSize
   return {
     fontSize,

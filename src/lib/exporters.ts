@@ -1,6 +1,6 @@
 import type { GlyphArtwork, GlyphCell } from './glyph-engine'
 import { ANSI_16, hexToRgb, nearestPaletteIndex, nearestXterm256 } from './glyph-engine'
-import { drawArtworkToCanvas } from './raster'
+import { drawArtworkToCanvas, GLYPH_CELL_ASPECT, GLYPH_LINE_HEIGHT } from './raster'
 
 function escapeHtml(value: string) {
   return value
@@ -82,8 +82,8 @@ export function downloadAnsi(artwork: GlyphArtwork, profile: AnsiProfile = 'true
 // --- SVG -------------------------------------------------------------------
 
 export function artworkToSvg(artwork: GlyphArtwork, background: string, fontSize = 14) {
-  const cellWidth = fontSize * 0.62
-  const lineHeight = fontSize * 1.12
+  const cellWidth = fontSize * GLYPH_CELL_ASPECT
+  const lineHeight = fontSize * GLYPH_LINE_HEIGHT
   const width = Math.ceil(artwork.columns * cellWidth + fontSize * 2)
   const height = Math.ceil(artwork.rowCount * lineHeight + fontSize * 2)
   const lines = artwork.rows.map((row, rowIndex) => {
@@ -135,7 +135,7 @@ export function artworkToHtml(artwork: GlyphArtwork, background: string) {
   pre.glyphlab {
     margin: 0;
     padding: 16px;
-    font: 14px/1.12 "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+    font: 14px/${GLYPH_LINE_HEIGHT} "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
     white-space: pre;
     overflow-x: auto;
   }
@@ -152,12 +152,19 @@ export function downloadHtml(artwork: GlyphArtwork, background: string) {
   downloadBlob(new Blob([artworkToHtml(artwork, background)], { type: 'text/html;charset=utf-8' }), 'glyphlab-art.html')
 }
 
+// Rich clipboard writes need both ClipboardItem and the async clipboard write
+// API. Guard once; `fallbackHint` names the plain-download path to steer the
+// caller toward when the environment cannot do a rich copy.
+function ensureClipboardWrite(fallbackHint: string) {
+  if (!('ClipboardItem' in window) || !navigator.clipboard?.write) {
+    throw new Error(fallbackHint)
+  }
+}
+
 // Rich clipboard: text/html for editors that accept markup, text/plain as the
 // universal fallback. Both are placed in a single ClipboardItem.
 export async function copyRichHtml(artwork: GlyphArtwork, background: string) {
-  if (!('ClipboardItem' in window) || !navigator.clipboard?.write) {
-    throw new Error('Rich copy is not supported here. Use Copy text instead.')
-  }
+  ensureClipboardWrite('Rich copy is not supported here. Use Copy text instead.')
   const html = artworkToHtml(artwork, background)
   await navigator.clipboard.write([
     new ClipboardItem({
@@ -210,9 +217,7 @@ export async function downloadPng(artwork: GlyphArtwork, background: string, opt
 }
 
 export async function copyPng(artwork: GlyphArtwork, background: string, options: PngOptions = {}) {
-  if (!('ClipboardItem' in window) || !navigator.clipboard?.write) {
-    throw new Error('Image copy is not supported here. Use Download PNG instead.')
-  }
+  ensureClipboardWrite('Image copy is not supported here. Use Download PNG instead.')
   const blob = canvasToBlob(renderArtworkCanvas(artwork, background, options))
   await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
 }

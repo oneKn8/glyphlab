@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Sample } from './types'
-import { equalizeLuminance, sobelField } from './sampling'
+import { DEFAULT_SETTINGS, type RenderSettings, type Sample } from './types'
+import { adjustSamples, equalizeLuminance, sobelField } from './sampling'
 
 function lumGrid(values: number[][]): Sample[][] {
   return values.map((row) => row.map((luminance) => ({ r: 0, g: 0, b: 0, a: 255, luminance })))
@@ -25,9 +25,19 @@ describe('equalizeLuminance', () => {
     expect(Math.max(...result)).toBeCloseTo(1, 6)
   })
 
-  it('maps a flat field to a defined constant', () => {
+  it('leaves a flat field unchanged (degenerate range is identity)', () => {
+    // A single-tone field has no range to equalize; the honest answer is the
+    // identity mapping, not a collapse to black.
     const result = equalizeLuminance(lumGrid([[0.5, 0.5], [0.5, 0.5]]))
-    for (const row of result) for (const s of row) expect(s.luminance).toBe(0)
+    for (const row of result) for (const s of row) expect(s.luminance).toBe(0.5)
+  })
+
+  it('does not blacken a flat field when autoLevels is on', () => {
+    const settings: RenderSettings = {
+      ...DEFAULT_SETTINGS, contrast: 0, gamma: 1, brightness: 0, autoLevels: true,
+    }
+    const result = adjustSamples(lumGrid([[0.5, 0.5], [0.5, 0.5]]), settings)
+    for (const row of result) for (const s of row) expect(s.luminance).toBeCloseTo(0.5, 6)
   })
 
   it('leaves the rgb channels untouched', () => {

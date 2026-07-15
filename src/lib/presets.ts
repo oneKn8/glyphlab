@@ -7,7 +7,7 @@
 // storage, quota) every operation degrades to a safe no-op / null.
 
 import type { RenderSettings } from './engine'
-import { DEFAULT_SETTINGS } from './engine'
+import { sanitizeSettings } from './settings-guard'
 
 // A style gallery entry patches a subset of settings over a base. Every field is
 // a valid RenderSettings field now that the engine unions include the full mode
@@ -206,17 +206,23 @@ function removeKey(key: string): void {
   }
 }
 
-// Fill any missing fields from defaults so a preset saved by an older schema
-// still yields a complete settings object.
+// Every persisted settings object is fully validated on load: missing fields are
+// filled from defaults, and any hostile or out-of-range value (mode:'bogus',
+// columns:100000, unknown palette) is clamped or dropped. This is the guard that
+// keeps a poisoned localStorage entry from ever reaching RENDERERS[mode].
 function normalizeSettings(value: unknown): RenderSettings {
-  if (typeof value !== 'object' || value === null) return { ...DEFAULT_SETTINGS }
-  return { ...DEFAULT_SETTINGS, ...(value as Partial<RenderSettings>) }
+  return sanitizeSettings(value)
 }
 
 // --- named presets --------------------------------------------------------
 
 const PRESETS_KEY = 'glyphlab.presets.v1'
 const PRESETS_VERSION = 1
+// Hard cap on how many stored presets we will parse and validate on load. Bounds
+// the work a poisoned or oversized presets file can force, and keeps the list UI
+// tractable. The raw array is sliced before validation so an enormous file never
+// runs the (per-entry) sanitizer thousands of times.
+const MAX_PRESETS = 100
 
 export interface NamedPreset {
   name: string
@@ -237,6 +243,7 @@ function readPresetsFile(): PresetsFile {
   return {
     version: PRESETS_VERSION,
     presets: parsed.presets
+      .slice(0, MAX_PRESETS)
       .filter((entry): entry is NamedPreset => typeof entry?.name === 'string')
       .map((entry) => ({
         name: entry.name,

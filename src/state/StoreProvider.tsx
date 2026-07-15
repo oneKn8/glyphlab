@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useDeferredValue,
   useEffect,
   useMemo,
@@ -28,7 +29,7 @@ import { decodeFile, makeDemo } from '../lib/sources/still'
 import { decodeAnimatedImage, isAnimatedIngestSupported } from '../lib/sources/animated'
 import { DEFAULT_VIDEO_FPS, extractVideoFrames } from '../lib/sources/video'
 import { rasterizeBanner } from '../lib/sources/banner'
-import { CameraManager, isCameraSupported, LIVE_COLUMN_CAP } from '../lib/sources/camera'
+import { CameraManager, isCameraSupported } from '../lib/sources/camera'
 import {
   clampFrameIndex,
   frameIndexAt,
@@ -37,7 +38,7 @@ import {
   totalDuration,
 } from '../lib/animation'
 import { createHistory, type History } from '../lib/history'
-import { computeFidelity } from '../lib/fidelity'
+import { computeFidelity, type FidelityResult } from '../lib/fidelity'
 import {
   applyStylePatch,
   deletePreset,
@@ -49,6 +50,7 @@ import {
   saveSession,
   type StylePreset,
 } from '../lib/presets'
+import { maxColumnsForMode, sanitizeSettings } from '../lib/settings-guard'
 import { decodeSettings, encodeSettings } from '../lib/url-codec'
 import {
   createInitialState,
@@ -105,8 +107,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         note = 'Ignored an invalid share link'
       }
     }
-    historyRef.current = createHistory(resolved)
-    dispatch({ type: 'commitSettings', settings: resolved, canUndo: false, canRedo: false, status: note || 'Ready' })
+    // Single validation boundary: no matter which source produced these settings,
+    // they are clamped/whitelisted before they can reach a renderer.
+    const safe = sanitizeSettings(resolved)
+    historyRef.current = createHistory(safe)
+    dispatch({ type: 'commitSettings', settings: safe, canUndo: false, canRedo: false, status: note || 'Ready' })
     dispatch({ type: 'setSource', source: { kind: 'still', ...makeDemo('face') }, status: note || 'Face study loaded', fps: 0 })
   }, [])
 
@@ -121,32 +126,45 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const frameCache = useMemo(() => new Map<number, GlyphArtwork>(), [state.source, deferredSettings])
 
-  const artwork = useMemo<GlyphArtwork | null>(() => {
+  // Single source-frame selector: the pixel data for the frame currently on
+  // screen (still image, current animation frame, or latest live snapshot). Both
+  // the artwork render and the fidelity measurement read from this one selector
+  // so they can never sample two different frames.
+  const currentSourceFrame = useMemo<ImageData | null>(() => {
     const source = state.source
     if (!source) return null
-    if (source.kind === 'still') return renderGlyphs(source.imageData, deferredSettings)
-    if (source.kind === 'animation') {
+    if (source.kind === 'still') return source.imageData
+    if (source.kind === 'animation') return source.frames[clampFrameIndex(state.frameIndex, source.frames.length)] ?? null
+    return liveSnapshot
+  }, [state.source, state.frameIndex, liveSnapshot])
+
+  const artwork = useMemo<GlyphArtwork | null>(() => {
+    const source = state.source
+    if (!currentSourceFrame) return null
+    if (source?.kind === 'animation') {
       const index = clampFrameIndex(state.frameIndex, source.frames.length)
-      if (index < 0) return null
       const cached = frameCache.get(index)
       if (cached) return cached
-      const art = renderGlyphs(source.frames[index], deferredSettings)
+      const art = renderGlyphs(currentSourceFrame, deferredSettings)
       frameCache.set(index, art)
       return art
     }
-    return liveSnapshot ? renderGlyphs(liveSnapshot, deferredSettings) : null
-  }, [state.source, state.frameIndex, deferredSettings, frameCache, liveSnapshot])
+    return renderGlyphs(currentSourceFrame, deferredSettings)
+  }, [state.source, state.frameIndex, currentSourceFrame, deferredSettings, frameCache])
 
-  const fidelitySource: ImageData | null = state.source?.kind === 'still'
-    ? state.source.imageData
-    : state.source?.kind === 'animation'
-      ? state.source.frames[clampFrameIndex(state.frameIndex, frameCount)] ?? null
-      : liveSnapshot
+  // Fidelity is expensive (it resamples the source). During playback the number
+  // would flicker unreadably and pin a core, so we freeze the last value while
+  // playing and recompute only for the exact frame the user pauses on.
+  const fidelityRef = useRef<FidelityResult | null>(null)
+  const fidelity = useMemo<FidelityResult | null>(() => {
+    if (state.playing) return fidelityRef.current
+    if (!artwork || !currentSourceFrame) return null
+    return computeFidelity(artwork, currentSourceFrame, deferredSettings)
+  }, [state.playing, artwork, currentSourceFrame, deferredSettings])
 
-  const fidelity = useMemo(
-    () => (artwork && fidelitySource ? computeFidelity(artwork, fidelitySource, deferredSettings) : null),
-    [artwork, fidelitySource, deferredSettings],
-  )
+  useEffect(() => {
+    if (!state.playing) fidelityRef.current = fidelity
+  }, [fidelity, state.playing])
 
   const galleryImage = useMemo<ImageData | null>(() => {
     const source = state.source
@@ -156,13 +174,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return liveGalleryImage
   }, [state.source, liveGalleryImage])
 
+  // messageFit and outputText describe the artwork, which was rendered at the
+  // DEFERRED settings. Reading the deferred mode (not the live state mode) keeps
+  // them from tearing against the art during a mode switch or an undo/redo.
   const messageFit = useMemo(
-    () => (artwork ? estimateMessageFit(artwork, state.settings.mode, state.messageTarget) : null),
-    [artwork, state.settings.mode, state.messageTarget],
+    () => (artwork ? estimateMessageFit(artwork, deferredSettings.mode, state.messageTarget) : null),
+    [artwork, deferredSettings.mode, state.messageTarget],
   )
 
   const outputText = artwork
-    ? state.messageTarget === 'off' ? artwork.text : toMessageSafeText(artwork.text, state.settings.mode)
+    ? state.messageTarget === 'off' ? artwork.text : toMessageSafeText(artwork.text, deferredSettings.mode)
     : ''
 
   // --- playback clock (animation) -------------------------------------------
@@ -193,27 +214,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [state.playing, state.source, state.loop, seekNonce])
 
   // --- helpers --------------------------------------------------------------
-  const liveCap = (next: RenderSettings): RenderSettings =>
-    state.source?.kind === 'live' && next.columns > LIVE_COLUMN_CAP
-      ? { ...next, columns: LIVE_COLUMN_CAP }
-      : next
+  // Column ceilings are a model invariant, not just a slider limit: clamp on
+  // EVERY commit against the current source so no path (share, preset, session,
+  // undo/redo) can push emoji past its tile budget or a live feed past its cap.
+  const clampForSource = useCallback((next: RenderSettings): RenderSettings => {
+    const max = maxColumnsForMode(next.mode, state.source?.kind ?? null)
+    return next.columns > max ? { ...next, columns: max } : next
+  }, [state.source])
 
-  const commit = (next: RenderSettings, coalesceKey: string | null, status?: string) => {
-    const clamped = liveCap(next)
+  const commit = useCallback((next: RenderSettings, coalesceKey: string | null, status?: string) => {
+    const clamped = clampForSource(next)
     const history = historyRef.current!
     history.push(clamped, coalesceKey)
     saveSession(clamped)
     dispatch({ type: 'commitSettings', settings: clamped, canUndo: history.canUndo(), canRedo: history.canRedo(), status })
-  }
+  }, [clampForSource])
 
-  const releasePreview = () => {
+  const releasePreview = useCallback(() => {
     const source = state.source
     if (source && (source.kind === 'still' || source.kind === 'animation') && source.previewUrl.startsWith('blob:')) {
       URL.revokeObjectURL(source.previewUrl)
     }
-  }
+  }, [state.source])
 
-  const stopCameraTracks = () => {
+  const stopCameraTracks = useCallback(() => {
     if (cameraRef.current) {
       cameraRef.current.stop()
       cameraRef.current = null
@@ -223,25 +247,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     lastSnapshotAt.current = 0
     setLiveSnapshot(null)
     setLiveGalleryImage(null)
-  }
+  }, [])
 
-  const setSource = (source: SourceSlot, status: string, fps = 0) => {
+  const setSource = useCallback((source: SourceSlot, status: string, fps = 0) => {
     releasePreview()
     stopCameraTracks()
     dispatch({ type: 'setSource', source, status, fps })
-  }
+  }, [releasePreview, stopCameraTracks])
+
+  const setStatus = useCallback((message: string) => {
+    dispatch({ type: 'setStatus', message })
+  }, [])
 
   // --- settings mutations ---------------------------------------------------
-  const update = <K extends keyof RenderSettings>(key: K, value: RenderSettings[K]) => {
+  const update = useCallback(<K extends keyof RenderSettings>(key: K, value: RenderSettings[K]) => {
     commit({ ...state.settings, [key]: value }, String(key))
-  }
+  }, [state.settings, commit])
 
-  const patchSettings = (patch: Partial<RenderSettings>, status: string) => {
+  const patchSettings = useCallback((patch: Partial<RenderSettings>, status: string) => {
     dispatch({ type: 'setMessageTarget', target: 'off' })
     commit({ ...state.settings, ...patch }, null, status)
-  }
+  }, [state.settings, commit])
 
-  const changeMode = (mode: GlyphMode) => {
+  const changeMode = useCallback((mode: GlyphMode) => {
     if (mode === state.settings.mode) return
     rememberModeSettings(state.settings.mode, state.settings)
     const recalled = recallModeSettings(mode)
@@ -249,9 +277,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const label = MODES.find((item) => item.id === mode)?.label ?? mode
     dispatch({ type: 'setMessageTarget', target: 'off' })
     commit(next, null, `${label} renderer selected`)
-  }
+  }, [state.settings, commit])
 
-  const applyMessageTarget = (target: MessageTarget) => {
+  const applyMessageTarget = useCallback((target: MessageTarget) => {
     dispatch({ type: 'setMessageTarget', target })
     const columns = columnsForMessageTarget(state.settings.mode, target, state.settings.customRamp)
     const status = target === 'off' ? 'Flexible screen target' : `${MESSAGE_TARGETS[target].label} safe width applied`
@@ -260,30 +288,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } else {
       dispatch({ type: 'setStatus', message: status })
     }
-  }
+  }, [state.settings, commit])
 
-  const setDragActive = (value: boolean) => dispatch({ type: 'setDragActive', value })
-  const setPreviewMode = (mode: PreviewMode) => dispatch({ type: 'setPreviewMode', mode })
+  const setDragActive = useCallback((value: boolean) => dispatch({ type: 'setDragActive', value }), [])
+  const setPreviewMode = useCallback((mode: PreviewMode) => dispatch({ type: 'setPreviewMode', mode }), [])
 
   // --- history --------------------------------------------------------------
-  const undo = () => {
+  // Restored history entries are re-clamped against the CURRENT source (an entry
+  // saved at 160 columns for a still must not restore onto a live feed) and reset
+  // the message target like every other mode-changing path.
+  const undo = useCallback(() => {
     const history = historyRef.current!
     const previous = history.undo()
     if (!previous) return
-    saveSession(previous)
-    dispatch({ type: 'commitSettings', settings: previous, canUndo: history.canUndo(), canRedo: history.canRedo(), status: 'Undo' })
-  }
+    const clamped = clampForSource(previous)
+    dispatch({ type: 'setMessageTarget', target: 'off' })
+    saveSession(clamped)
+    dispatch({ type: 'commitSettings', settings: clamped, canUndo: history.canUndo(), canRedo: history.canRedo(), status: 'Undo' })
+  }, [clampForSource])
 
-  const redo = () => {
+  const redo = useCallback(() => {
     const history = historyRef.current!
     const next = history.redo()
     if (!next) return
-    saveSession(next)
-    dispatch({ type: 'commitSettings', settings: next, canUndo: history.canUndo(), canRedo: history.canRedo(), status: 'Redo' })
-  }
+    const clamped = clampForSource(next)
+    dispatch({ type: 'setMessageTarget', target: 'off' })
+    saveSession(clamped)
+    dispatch({ type: 'commitSettings', settings: clamped, canUndo: history.canUndo(), canRedo: history.canRedo(), status: 'Redo' })
+  }, [clampForSource])
 
   // --- sources --------------------------------------------------------------
-  const loadFile = async (file?: File) => {
+  const loadFile = useCallback(async (file?: File) => {
     if (!file) return
     dispatch({ type: 'setSourceError', message: '' })
     dispatch({ type: 'setStatus', message: 'Opening image locally' })
@@ -322,9 +357,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       dispatch({ type: 'setSourceError', message: error instanceof Error ? error.message : 'Could not open that image.' })
     }
-  }
+  }, [setSource])
 
-  const loadVideo = async (file?: File) => {
+  const loadVideo = useCallback(async (file?: File) => {
     if (!file) return
     dispatch({ type: 'setSourceError', message: '' })
     dispatch({ type: 'setBusy', label: 'video' })
@@ -354,9 +389,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } finally {
       dispatch({ type: 'setBusy', label: '' })
     }
-  }
+  }, [setSource])
 
-  const loadBanner = (text: string) => {
+  const loadBanner = useCallback((text: string) => {
     dispatch({ type: 'setSourceError', message: '' })
     try {
       const imageData = rasterizeBanner({ text, foreground: state.settings.foreground, background: state.settings.background })
@@ -367,13 +402,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       dispatch({ type: 'setSourceError', message: error instanceof Error ? error.message : 'Could not render that banner.' })
     }
-  }
+  }, [state.settings.foreground, state.settings.background, setSource])
 
-  const loadDemo = (kind: DemoKind) => {
+  const loadDemo = useCallback((kind: DemoKind) => {
     setSource({ kind: 'still', ...makeDemo(kind) }, `${kind} study loaded`)
-  }
+  }, [setSource])
 
-  const updateLiveSnapshot = (frame: ImageData) => {
+  const updateLiveSnapshot = useCallback((frame: ImageData) => {
     cameraFrameRef.current = frame
     const now = performance.now()
     if (now - lastSnapshotAt.current >= 200) {
@@ -381,9 +416,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setLiveSnapshot(frame)
       setLiveGalleryImage((current) => current ?? frame)
     }
-  }
+  }, [])
 
-  const startCamera = async () => {
+  const startCamera = useCallback(async () => {
     if (state.source?.kind === 'live' && state.cameraState === 'active') return
     if (!isCameraSupported()) {
       dispatch({ type: 'setCameraState', state: 'unavailable' })
@@ -393,7 +428,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     releasePreview()
     stopCameraTracks()
     dispatch({ type: 'setSourceError', message: '' })
-    if (state.settings.columns > LIVE_COLUMN_CAP) commit({ ...state.settings, columns: LIVE_COLUMN_CAP }, null)
+    const liveMax = maxColumnsForMode(state.settings.mode, 'live')
+    if (state.settings.columns > liveMax) commit({ ...state.settings, columns: liveMax }, null)
     const manager = new CameraManager({
       onStateChange: (cameraState) => {
         dispatch({ type: 'setCameraState', state: cameraState })
@@ -414,51 +450,49 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
     cameraRef.current = manager
     await manager.start()
-  }
+  }, [state.source, state.cameraState, state.settings, releasePreview, stopCameraTracks, commit, updateLiveSnapshot])
 
-  const stopCamera = () => {
+  const stopCamera = useCallback(() => {
     stopCameraTracks()
     dispatch({ type: 'setCameraState', state: 'idle' })
     dispatch({ type: 'setSource', source: { kind: 'still', ...makeDemo('face') }, status: 'Camera stopped. Frames were never uploaded.', fps: 0 })
-  }
+  }, [stopCameraTracks])
 
   // --- transport ------------------------------------------------------------
   // seekTo updates frameIndexRef eagerly so rapid synchronous seeks/steps (double
   // clicks, key repeats) accumulate instead of all reading one stale index.
-  const seekTo = (index: number) => {
+  const seekTo = useCallback((index: number) => {
     const clamped = clampFrameIndex(index, frameCount)
     const next = clamped < 0 ? 0 : clamped
     frameIndexRef.current = next
     dispatch({ type: 'setFrameIndex', index: next })
     setSeekNonce((value) => value + 1)
-  }
+  }, [frameCount])
 
-  const setFrameIndex = (index: number) => seekTo(index)
-
-  const togglePlay = () => {
+  const togglePlay = useCallback(() => {
     if (state.source?.kind !== 'animation') return
     if (!state.playing && !state.loop && frameIndexRef.current >= frameCount - 1) {
       frameIndexRef.current = 0
       dispatch({ type: 'setFrameIndex', index: 0 })
     }
     dispatch({ type: 'setPlaying', value: !state.playing })
-  }
+  }, [state.source, state.playing, state.loop, frameCount])
 
-  const setLoop = (value: boolean) => dispatch({ type: 'setLoop', value })
+  const setLoop = useCallback((value: boolean) => dispatch({ type: 'setLoop', value }), [])
 
-  const step = (delta: number) => {
+  const step = useCallback((delta: number) => {
     if (state.source?.kind !== 'animation') return
     dispatch({ type: 'setPlaying', value: false })
     seekTo(stepFrame(frameIndexRef.current, delta, frameCount, state.loop))
-  }
+  }, [state.source, frameCount, state.loop, seekTo])
 
   // --- studio ---------------------------------------------------------------
-  const applyStyle = (style: StylePreset) => {
+  const applyStyle = useCallback((style: StylePreset) => {
     dispatch({ type: 'setMessageTarget', target: 'off' })
     commit(applyStylePatch(state.settings, style.patch), null, `${style.name} applied`)
-  }
+  }, [state.settings, commit])
 
-  const savePresetAs = (name: string): boolean => {
+  const savePresetAs = useCallback((name: string): boolean => {
     const ok = savePreset(name, state.settings)
     setPresetsVersion((value) => value + 1)
     if (ok) {
@@ -469,9 +503,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       dispatch({ type: 'setStatus', message: 'Preset not saved' })
     }
     return ok
-  }
+  }, [state.settings])
 
-  const applyPreset = (name: string) => {
+  const applyPreset = useCallback((name: string) => {
     const loaded = loadPreset(name)
     if (!loaded) {
       dispatch({ type: 'setStatus', message: 'That preset is no longer available' })
@@ -479,15 +513,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     dispatch({ type: 'setMessageTarget', target: 'off' })
     commit(loaded, null, `Preset "${name}" applied`)
-  }
+  }, [commit])
 
-  const removePreset = (name: string) => {
+  const removePreset = useCallback((name: string) => {
     deletePreset(name)
     setPresetsVersion((value) => value + 1)
     dispatch({ type: 'setStatus', message: `Preset "${name}" deleted` })
-  }
+  }, [])
 
-  const copyShareLink = async () => {
+  const copyShareLink = useCallback(async () => {
     dispatch({ type: 'setActionError', message: '' })
     const hash = `#s=${encodeSettings(state.settings)}`
     const url = `${window.location.pathname}${window.location.search}${hash}`
@@ -499,10 +533,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       dispatch({ type: 'setActionError', message: 'Could not copy the link, but it is now in your address bar.' })
       dispatch({ type: 'setStatus', message: 'Share link ready in the address bar' })
     }
-  }
+  }, [state.settings])
 
   // --- exports --------------------------------------------------------------
-  const withArtwork = async (action: (current: GlyphArtwork) => void | Promise<void>, success: string) => {
+  const withArtwork = useCallback(async (action: (current: GlyphArtwork) => void | Promise<void>, success: string) => {
     if (!artwork) return
     dispatch({ type: 'setActionError', message: '' })
     try {
@@ -512,30 +546,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       dispatch({ type: 'setActionError', message: error instanceof Error ? error.message : 'That export did not work.' })
       dispatch({ type: 'setStatus', message: 'Export failed' })
     }
-  }
+  }, [artwork])
 
-  const renderAllFrames = async () => {
+  // Render every frame FRESH from one captured settings snapshot. The live
+  // frameCache is deliberately not consulted: it holds art at the DEFERRED
+  // settings, and mixing it with fresh renders could export a clip whose frames
+  // came from two different settings. The final status names the true frame
+  // count so progress never freezes mid-render (e.g. "Rendered 12 frames").
+  const renderAllFrames = useCallback(async () => {
     const source = state.source
     if (source?.kind !== 'animation') return null
     const settings = state.settings
     const frames: GlyphArtwork[] = []
-    dispatch({ type: 'setBusy', label: 'render' })
-    try {
-      for (let index = 0; index < source.frames.length; index += 1) {
-        const cached = frameCache.get(index)
-        frames.push(cached ?? renderGlyphs(source.frames[index], settings))
-        if (index % 8 === 0) {
-          dispatch({ type: 'setStatus', message: `Rendering frame ${index + 1} of ${source.frames.length}` })
-          await new Promise((resolve) => setTimeout(resolve))
-        }
+    for (let index = 0; index < source.frames.length; index += 1) {
+      frames.push(renderGlyphs(source.frames[index], settings))
+      if (index % 8 === 0) {
+        dispatch({ type: 'setStatus', message: `Rendering frame ${index + 1} of ${source.frames.length}` })
+        await new Promise((resolve) => setTimeout(resolve))
       }
-      return { frames, durations: source.durations }
-    } finally {
-      dispatch({ type: 'setBusy', label: '' })
     }
-  }
+    dispatch({ type: 'setStatus', message: `Rendered ${source.frames.length} frames` })
+    return { frames, durations: source.durations }
+  }, [state.source, state.settings])
 
-  const handlePaste = (event: ClipboardEvent<HTMLDivElement>) => {
+  const handlePaste = useCallback((event: ClipboardEvent<HTMLDivElement>) => {
     const file = Array.from(event.clipboardData.items)
       .find((item) => item.type.startsWith('image/'))
       ?.getAsFile()
@@ -543,16 +577,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       event.preventDefault()
       void loadFile(file)
     }
-  }
+  }, [loadFile])
 
-  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+  const handleDrop = useCallback((event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     setDragActive(false)
     const file = event.dataTransfer.files[0]
     if (!file) return
     if (file.type.startsWith('video/')) void loadVideo(file)
     else void loadFile(file)
-  }
+  }, [loadVideo, loadFile, setDragActive])
 
   // --- keyboard shortcuts ---------------------------------------------------
   const shortcutsRef = useRef({ changeMode, undo, redo, togglePlay, transportVisible: state.source?.kind === 'animation' })
@@ -591,7 +625,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  const value: StoreValue = {
+  const value = useMemo<StoreValue>(() => ({
     state,
     fileInputRef,
     artwork,
@@ -607,13 +641,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     applyMessageTarget,
     setDragActive,
     setPreviewMode,
+    setStatus,
     loadFile,
     loadVideo,
     loadBanner,
     loadDemo,
     startCamera,
     stopCamera,
-    setFrameIndex,
+    setFrameIndex: seekTo,
     togglePlay,
     setLoop,
     step,
@@ -629,7 +664,44 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     renderAllFrames,
     handlePaste,
     handleDrop,
-  }
+  }), [
+    state,
+    artwork,
+    fidelity,
+    messageFit,
+    outputText,
+    galleryImage,
+    frameCount,
+    update,
+    patchSettings,
+    changeMode,
+    applyMessageTarget,
+    setDragActive,
+    setPreviewMode,
+    setStatus,
+    loadFile,
+    loadVideo,
+    loadBanner,
+    loadDemo,
+    startCamera,
+    stopCamera,
+    seekTo,
+    togglePlay,
+    setLoop,
+    step,
+    undo,
+    redo,
+    applyStyle,
+    savePresetAs,
+    applyPreset,
+    removePreset,
+    presetsVersion,
+    copyShareLink,
+    withArtwork,
+    renderAllFrames,
+    handlePaste,
+    handleDrop,
+  ])
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }

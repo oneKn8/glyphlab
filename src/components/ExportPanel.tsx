@@ -4,6 +4,7 @@ import {
   copyPng,
   copyRichHtml,
   downloadAnsi,
+  downloadBlob,
   downloadHtml,
   downloadPng,
   downloadSvg,
@@ -16,20 +17,11 @@ import { useStore } from '../state/store'
 import { SectionTitle } from './SectionTitle'
 import { SelectField } from './Field'
 
-function downloadFile(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = name
-  anchor.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 const outlineButton =
   'flex items-center justify-center gap-2 border border-zinc-800 px-3 py-2 text-[11px] text-zinc-400 hover:border-zinc-600 hover:text-zinc-200 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400'
 
 export function ExportPanel() {
-  const { state, artwork, outputText, withArtwork, renderAllFrames, frameCount } = useStore()
+  const { state, artwork, outputText, withArtwork, renderAllFrames, frameCount, setStatus } = useStore()
   const { settings, actionError, source } = state
 
   const [ansiProfile, setAnsiProfile] = useState<AnsiProfile>('truecolor')
@@ -39,17 +31,23 @@ export function ExportPanel() {
   const [motionError, setMotionError] = useState('')
 
   const isAnimation = source?.kind === 'animation'
+  const isLive = source?.kind === 'live'
   const webmSupported = isWebmRecordingSupported()
   const pngOptions = { scale: pngScale, transparent }
 
+  // motionBusy is set BEFORE renderAllFrames so both motion buttons disable for
+  // the whole render+encode pass, and cleared in finally. On success a terminal
+  // status is reported so the shared status line never freezes mid-render.
   const exportGif = async () => {
     setMotionError('')
-    const result = await renderAllFrames()
-    if (!result) return
-    setMotionBusy('Encoding GIF…')
+    setMotionBusy('Rendering frames…')
     try {
+      const result = await renderAllFrames()
+      if (!result) return
+      setMotionBusy('Encoding GIF…')
       const bytes = encodeGif(result.frames, result.durations, { background: settings.background, scale: 1, maxColors: 256 })
-      downloadFile(new Blob([bytes], { type: 'image/gif' }), 'glyphlab.gif')
+      downloadBlob(new Blob([bytes], { type: 'image/gif' }), 'glyphlab.gif')
+      setStatus(`GIF downloaded - ${result.frames.length} frames`)
     } catch (error) {
       setMotionError(error instanceof Error ? error.message : 'GIF export failed.')
     } finally {
@@ -59,12 +57,14 @@ export function ExportPanel() {
 
   const exportWebm = async () => {
     setMotionError('')
-    const result = await renderAllFrames()
-    if (!result) return
-    setMotionBusy('Recording WebM…')
+    setMotionBusy('Rendering frames…')
     try {
+      const result = await renderAllFrames()
+      if (!result) return
+      setMotionBusy('Recording WebM…')
       const blob = await recordWebm({ frames: result.frames, durations: result.durations, background: settings.background, scale: 2 })
-      downloadFile(blob, 'glyphlab.webm')
+      downloadBlob(blob, 'glyphlab.webm')
+      setStatus(`WebM downloaded - ${result.frames.length} frames`)
     } catch (error) {
       setMotionError(error instanceof Error ? error.message : 'WebM recording failed.')
     } finally {
@@ -154,13 +154,15 @@ export function ExportPanel() {
                 <Film aria-hidden="true" className="size-3" /> GIF
               </button>
             </div>
-            <p className="mt-2 text-[10px] leading-4 text-zinc-600">
+            <p className="mt-2 text-[10px] leading-4 text-zinc-400">
               {frameCount} frames. GIF quantizes each frame to at most 256 colors; WebM keeps full color where the codec allows.
             </p>
             {busy && <p className="mt-1 text-[11px] text-amber-300">{motionBusy}</p>}
           </>
+        ) : isLive ? (
+          <p className="mt-2 text-[10px] leading-4 text-zinc-400">Live camera preview cannot be recorded in this release.</p>
         ) : (
-          <p className="mt-2 text-[10px] leading-4 text-zinc-600">Load an animation, video, or camera clip to export WebM and GIF.</p>
+          <p className="mt-2 text-[10px] leading-4 text-zinc-400">Load an animation or a video to export WebM and GIF.</p>
         )}
       </div>
 

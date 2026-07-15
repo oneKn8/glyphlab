@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type RenderSettings } from '../types'
-import { normalizeGlyphAtlas, renderStructural, type GlyphAtlas } from './structural'
+import { lruGet, lruSet, normalizeGlyphAtlas, renderStructural, type GlyphAtlas } from './structural'
 
 // Grid strings use '1' for full coverage, '5' for half, anything else for none.
 function gridFrom(rows: string[]): number[] {
@@ -111,6 +111,36 @@ describe('renderStructural matching', () => {
   it('throws on an empty atlas', () => {
     const empty: GlyphAtlas = { chars: [], cellWidth: 3, cellHeight: 3, grids: [], means: [], fontKey: 'empty' }
     expect(() => renderStructural(makeImage(() => 0), settings(), empty)).toThrow()
+  })
+})
+
+describe('atlas cache LRU', () => {
+  it('evicts the oldest entries once the bound is exceeded', () => {
+    const cache = new Map<string, number>()
+    for (let i = 0; i < 5; i += 1) lruSet(cache, `k${i}`, i, 3)
+    // Only the three newest keys survive; k0 and k1 were evicted in insertion order.
+    expect([...cache.keys()]).toEqual(['k2', 'k3', 'k4'])
+    expect(cache.size).toBe(3)
+  })
+
+  it('refreshes recency on read so a touched key survives eviction', () => {
+    const cache = new Map<string, number>()
+    lruSet(cache, 'a', 1, 3)
+    lruSet(cache, 'b', 2, 3)
+    lruSet(cache, 'c', 3, 3)
+    // Touch 'a' so it is now the most recently used, not the oldest.
+    expect(lruGet(cache, 'a')).toBe(1)
+    lruSet(cache, 'd', 4, 3) // overflow: the oldest ('b') is evicted, not 'a'
+    expect([...cache.keys()]).toEqual(['c', 'a', 'd'])
+    expect(cache.has('b')).toBe(false)
+  })
+
+  it('returns undefined for a missing key without disturbing order', () => {
+    const cache = new Map<string, number>()
+    lruSet(cache, 'a', 1, 3)
+    lruSet(cache, 'b', 2, 3)
+    expect(lruGet(cache, 'missing')).toBeUndefined()
+    expect([...cache.keys()]).toEqual(['a', 'b'])
   })
 })
 

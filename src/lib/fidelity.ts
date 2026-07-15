@@ -84,11 +84,19 @@ function flatten(matrix: number[][]): number[] {
 // Fresh source luminance at the artwork's exact grid and settings. Sampling at
 // the artwork's own dimensions keeps the two matrices aligned regardless of
 // which renderer (density, braille, emoji, ...) produced the art.
+//
+// Invert is forced OFF for the reference so the score stays honest under
+// inversion: the reference tracks the true source tone, so an inverted render
+// anti-correlates and scores ~0. If invert were applied to both sides they would
+// still correlate and an inverted render would falsely read as faithful. All
+// other tone controls (contrast, gamma, brightness, ...) are kept so the score
+// measures the renderer's fidelity, not the effect of tone tweaks.
 function sourceLuminance(source: ImageData, artwork: GlyphArtwork, settings: RenderSettings): number[][] {
   const columns = artwork.columns
   const rows = artwork.rowCount
   if (columns === 0 || rows === 0) return []
-  const samples = adjustSamples(createSamples(source, columns, rows, settings), settings)
+  const reference = settings.invert ? { ...settings, invert: false } : settings
+  const samples = adjustSamples(createSamples(source, columns, rows, reference), reference)
   return samples.map((row) => row.map((sample) => sample.luminance))
 }
 

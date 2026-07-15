@@ -1,5 +1,5 @@
 import type { Dimensions, GlyphArtwork, GlyphCell, RenderSettings, Sample } from '../types'
-import { cellColor } from '../color'
+import { colorFromContext, createColorContext } from '../color'
 import { adjustSamples, createSamples, makeArtwork } from '../sampling'
 import { ditherLuminance } from '../dither'
 
@@ -57,6 +57,7 @@ function renderSubcell(image: ImageData, settings: RenderSettings, dims: Dimensi
   const subHeight = rows * spec.rows
   const samples = adjustSamples(createSamples(image, subWidth, subHeight, settings), settings)
   const values = ditherLuminance(samples, settings, 2)
+  const colorContext = createColorContext(settings)
   const outputRows: GlyphCell[][] = []
 
   for (let cellY = 0; cellY < rows; cellY += 1) {
@@ -86,7 +87,7 @@ function renderSubcell(image: ImageData, settings: RenderSettings, dims: Dimensi
       const mean: Sample = { r: r / count, g: g / count, b: b / count, a: 255, luminance: luminance / count }
       outputRow.push({
         char: spec.encode(bits),
-        color: cellColor(mean, settings),
+        color: colorFromContext(mean, colorContext),
         luminance: mean.luminance,
       })
     }

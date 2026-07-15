@@ -1,4 +1,5 @@
 import type { GlyphArtwork, GlyphMode } from './glyph-engine'
+import { graphemes } from './engine'
 
 export type MessageTarget = 'off' | 'iphone-compact' | 'iphone-standard' | 'iphone-plus'
 
@@ -9,23 +10,20 @@ export const MESSAGE_TARGETS = {
   'iphone-plus': { label: 'iPhone wide', fallbackColumns: 21, bubbleWidth: 300 },
 } as const
 
-const MODE_GLYPHS: Record<GlyphMode, string> = {
+// The distinct glyph vocabulary each mode can emit, widest-first-agnostic, used
+// only to estimate the widest cell for bubble-fit math. The leading U+2800 is
+// the message-safe blank the fill sentinel measures at. Contour emits the four
+// direction glyphs, the '+' junction, and the ' ' '.' ':' fill ramp; it never
+// emits '#'. Keep each entry in sync with its renderer's real output.
+export const MODE_GLYPHS: Record<GlyphMode, string> = {
   ascii: '⠀ .,:;irsXA253hMHGS#9B&@',
-  contour: '⠀ .-/|\\+#',
+  contour: '⠀ .:-/|\\+',
   blocks: '⠀ ░▒▓█',
   braille: '⠀⣿⣶⡿⠿',
   halftone: '⠀ ·•●█',
   emoji: '▫️⚫🟤🟥🍊🟧🌕🟨🟩🌲🩵🟦🌊🟪🍇🩷🌸⬜☁️',
   custom: '⠀ .o+=#@',
   illusion: '⠀ ·:+x#█',
-}
-
-function graphemes(value: string) {
-  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
-    const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-    return Array.from(segmenter.segment(value), ({ segment }) => segment)
-  }
-  return Array.from(value)
 }
 
 function messageContext() {

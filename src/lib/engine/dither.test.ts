@@ -79,6 +79,66 @@ describe('ditherLuminance kernels', () => {
   }
 })
 
+describe('two-level threshold under error diffusion', () => {
+  // Braille and block subcells dither to two levels, then keep a dot when the
+  // value clears settings.threshold. Under floyd the value is already 0 or 1, so
+  // the cutoff must move with the threshold, not sit at a fixed 0.5 midpoint.
+  const clampUnit = (value: number) => Math.min(1, Math.max(0, value))
+
+  // Reference: the pre-change midpoint (Math.round) quantizer for a 2-level floyd
+  // pass. Threshold 0.5 must reproduce this exactly.
+  function floydMidpointLevel2(input: number[][]): number[][] {
+    const values = input.map((row) => row.slice())
+    const taps: Array<[number, number, number]> = [[1, 0, 7], [-1, 1, 3], [0, 1, 5], [1, 1, 1]]
+    const divisor = 16
+    const height = values.length
+    for (let y = 0; y < height; y += 1) {
+      const width = values[y].length
+      for (let x = 0; x < width; x += 1) {
+        const oldValue = clampUnit(values[y][x])
+        const nextValue = Math.round(oldValue)
+        const error = oldValue - nextValue
+        values[y][x] = clampUnit(nextValue)
+        for (const [dx, dy, weight] of taps) {
+          const ny = y + dy
+          const nx = x + dx
+          if (ny < 0 || ny >= height || nx < 0 || nx >= values[ny].length) continue
+          values[ny][nx] += (error * weight) / divisor
+        }
+      }
+    }
+    return values
+  }
+
+  const field = [
+    [0.1, 0.55, 0.2, 0.8, 0.45],
+    [0.6, 0.35, 0.5, 0.15, 0.7],
+    [0.25, 0.9, 0.4, 0.65, 0.05],
+    [0.75, 0.3, 0.85, 0.5, 0.6],
+  ]
+
+  it('is byte-identical to the midpoint quantizer at the default threshold 0.5', () => {
+    const result = ditherLuminance(grid(field), settings({ dither: 'floyd', threshold: 0.5 }), 2)
+    expect(result).toEqual(floydMidpointLevel2(field))
+  })
+
+  it('lights more dots at a low threshold than a high one under floyd', () => {
+    const litCount = (threshold: number) =>
+      ditherLuminance(grid(field), settings({ dither: 'floyd', threshold }), 2)
+        .flat()
+        .filter((value) => value === 1).length
+    expect(litCount(0.2)).toBeGreaterThan(litCount(0.8))
+  })
+
+  it('leaves multi-level diffusion unaffected by the threshold', () => {
+    // The threshold only rebinds the 2-level path; density ramps (levels > 2)
+    // keep the uniform quantizer regardless of threshold.
+    const a = ditherLuminance(grid(field), settings({ dither: 'floyd', threshold: 0.2 }), 4)
+    const b = ditherLuminance(grid(field), settings({ dither: 'floyd', threshold: 0.8 }), 4)
+    expect(a).toEqual(b)
+  })
+})
+
 describe('blue-noise matrix', () => {
   it('is a 16x16 permutation of 0..255', () => {
     expect(BLUE_NOISE_MATRIX.length).toBe(16)

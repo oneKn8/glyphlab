@@ -86,7 +86,12 @@ export function equalizeLuminance(samples: Sample[][]): Sample[][] {
     cdf[bin] = running
     if (cdfMin < 0 && histogram[bin] > 0) cdfMin = running
   }
-  const denominator = Math.max(1, total - cdfMin)
+  // A flat (single-bin) field has cdfMin === total, so the range collapses.
+  // Equalizing it is undefined; the identity mapping is the honest answer.
+  // Remapping to 0 (as an unguarded division would) would blacken a uniform
+  // tone, which is a defect, not equalization.
+  if (total - cdfMin <= 0) return samples
+  const denominator = total - cdfMin
   const lookup = cdf.map((value) => clamp((value - cdfMin) / denominator))
 
   return samples.map((row) => row.map((sample) => {
@@ -173,10 +178,15 @@ export function makeArtwork(rows: GlyphCell[][], image: ImageData): GlyphArtwork
   }
 }
 
+// One shared segmenter for the whole engine: constructing an Intl.Segmenter is
+// not free, and graphemes() is called for every ramp lookup on every render.
+const graphemeSegmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl
+  ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  : null
+
 export function graphemes(value: string) {
-  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
-    const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-    return Array.from(segmenter.segment(value), ({ segment }) => segment)
+  if (graphemeSegmenter) {
+    return Array.from(graphemeSegmenter.segment(value), ({ segment }) => segment)
   }
   return Array.from(value)
 }

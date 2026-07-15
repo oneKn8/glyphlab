@@ -54,12 +54,12 @@ export function ModePicker() {
               <Icon aria-hidden="true" className="size-4 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-bold">{mode.label}</span>
-                <span className={cn('hidden truncate text-[10px] xl:block', selected ? 'text-zinc-800' : 'text-zinc-500')}>{mode.short}</span>
+                <span className={cn('hidden truncate text-[10px] xl:block', selected ? 'text-zinc-800' : 'text-zinc-400')}>{mode.short}</span>
               </span>
               {selected ? (
                 <Check aria-hidden="true" className="ml-auto hidden size-3.5 xl:block" />
               ) : (
-                <kbd className="ml-auto hidden border border-zinc-800 px-1 font-mono text-[9px] text-zinc-600 xl:block" aria-hidden="true">{index + 1}</kbd>
+                <kbd className="ml-auto hidden border border-zinc-800 px-1 font-mono text-[9px] text-zinc-400 xl:block" aria-hidden="true">{index + 1}</kbd>
               )}
             </label>
           )

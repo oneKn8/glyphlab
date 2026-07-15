@@ -1,5 +1,5 @@
 import type { Dimensions, GlyphArtwork, GlyphCell, RenderSettings } from '../types'
-import { cellColor } from '../color'
+import { colorFromContext, createColorContext } from '../color'
 import { adjustSamples, createSamples, makeArtwork, sobelField } from '../sampling'
 
 // Directional glyphs by edge-tangent orientation in screen coordinates (y points
@@ -42,6 +42,7 @@ export function renderContour(image: ImageData, settings: RenderSettings, dims: 
     return differing >= 2
   }
 
+  const colorContext = createColorContext(settings)
   const outputRows = samples.map((row, y) => row.map((sample, x): GlyphCell => {
     let char: string
     let weight: number
@@ -55,7 +56,7 @@ export function renderContour(image: ImageData, settings: RenderSettings, dims: 
     }
     return {
       char,
-      color: cellColor({ ...sample, luminance: weight }, settings),
+      color: colorFromContext({ ...sample, luminance: weight }, colorContext),
       luminance: weight,
     }
   }))

@@ -49,7 +49,7 @@ export function AboutPanel({ open, onClose }: { open: boolean; onClose: () => vo
 
       <div className="pane-scroll max-h-[70vh] space-y-6 overflow-y-auto px-5 py-5 text-sm leading-6">
         <section>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Private by design</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Private by design</h3>
           <p className="mt-2 text-pretty text-zinc-300">
             Every pixel is processed inside your browser. Images, video frames, and live camera frames are
             decoded, sampled, and rendered on this device. Nothing is uploaded, there are no accounts, and
@@ -59,7 +59,7 @@ export function AboutPanel({ open, onClose }: { open: boolean; onClose: () => vo
         </section>
 
         <section>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Keyboard shortcuts</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Keyboard shortcuts</h3>
           <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
             {SHORTCUTS.map(([keys, description]) => (
               <div key={keys} className="flex items-baseline justify-between gap-3 border-b border-zinc-900 pb-1.5">
@@ -71,7 +71,7 @@ export function AboutPanel({ open, onClose }: { open: boolean; onClose: () => vo
         </section>
 
         <section>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Honest limitations</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Honest limitations</h3>
           <ul className="mt-2 list-disc space-y-1.5 pl-5 text-xs text-zinc-400">
             {LIMITS.map((limit) => <li key={limit} className="text-pretty">{limit}</li>)}
           </ul>

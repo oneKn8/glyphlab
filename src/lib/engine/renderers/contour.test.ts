@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type RenderSettings } from '../types'
-import { targetDimensions } from '../sampling'
+import { graphemes, targetDimensions } from '../sampling'
+import { MODE_GLYPHS } from '../../message-safe'
 import { directionGlyph, renderContour } from './contour'
 
 function settings(overrides: Partial<RenderSettings>): RenderSettings {
@@ -59,5 +60,38 @@ describe('renderContour', () => {
     const flat = makeImage(48, 48, () => 40)
     const glyphs = chars(flat, { columns: 24 })
     expect(glyphs.every((char) => char === ' ' || char === '.' || char === ':')).toBe(true)
+  })
+})
+
+describe('MODE_GLYPHS.contour stays in sync with the renderer', () => {
+  const declared = new Set(graphemes(MODE_GLYPHS.contour))
+  const BLANK = '⠀'
+
+  it('declares every glyph the renderer can emit', () => {
+    const images = [
+      makeImage(48, 48, (x) => (x < 24 ? 0 : 255)),           // vertical edge
+      makeImage(48, 48, (_x, y) => (y < 24 ? 0 : 255)),       // horizontal edge
+      makeImage(48, 48, (x, y) => (x + y < 48 ? 0 : 255)),    // diagonal edge
+      makeImage(48, 48, (x, y) => ((x < 24) === (y < 24) ? 0 : 255)), // crossing edges
+      makeImage(48, 48, () => 40),                            // dark faint fill
+      makeImage(48, 48, () => 220),                           // bright faint fill
+    ]
+    const emitted = new Set<string>()
+    for (const image of images) for (const char of chars(image, { columns: 24 })) emitted.add(char)
+    for (const char of emitted) expect(declared.has(char)).toBe(true)
+  })
+
+  it('declares exactly the real contour vocabulary (no phantom glyphs)', () => {
+    // The historical entry declared '#' (never emitted) and omitted ':' (emitted
+    // by the bright fill ramp). The declared set, minus the message-safe blank
+    // sentinel, must equal the renderer's true glyph vocabulary.
+    const vocabulary = new Set([' ', '.', ':', '-', '/', '|', '\\', '+'])
+    expect(declared.has('#')).toBe(false)
+    expect(new Set([...declared].filter((char) => char !== BLANK))).toEqual(vocabulary)
+  })
+
+  it('actually emits the restored ":" fill glyph on a bright flat field', () => {
+    const bright = makeImage(48, 48, () => 220)
+    expect(chars(bright, { columns: 24 })).toContain(':')
   })
 })

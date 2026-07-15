@@ -141,14 +141,21 @@ function orderedThreshold(
   return values.map((row, y) => row.map((value, x) => clamp(value + offsetAt(x, y) / span)))
 }
 
-function diffuse(values: number[][], levels: number, kernel: DiffusionKernel) {
+function diffuse(values: number[][], levels: number, kernel: DiffusionKernel, threshold: number) {
+  // Two-level output (braille / block subcells) binarizes against the user's
+  // threshold so the dot cutoff is actually adjustable under error diffusion.
+  // At threshold 0.5 this is identical to Math.round, so the default is a no-op.
+  // Multi-level output keeps the uniform quantizer.
+  const binary = levels === 2
   const step = 1 / Math.max(1, levels - 1)
   const height = values.length
   for (let y = 0; y < height; y += 1) {
     const width = values[y].length
     for (let x = 0; x < width; x += 1) {
       const oldValue = clamp(values[y][x])
-      const nextValue = Math.round(oldValue / step) * step
+      const nextValue = binary
+        ? (oldValue >= threshold ? 1 : 0)
+        : Math.round(oldValue / step) * step
       const error = oldValue - nextValue
       values[y][x] = clamp(nextValue)
       for (const tap of kernel.taps) {
@@ -175,5 +182,5 @@ export function ditherLuminance(samples: Sample[][], settings: RenderSettings, l
 
   const kernel = DIFFUSION_KERNELS[dither]
   if (!kernel) return values
-  return diffuse(values, levels, kernel)
+  return diffuse(values, levels, kernel, settings.threshold)
 }
