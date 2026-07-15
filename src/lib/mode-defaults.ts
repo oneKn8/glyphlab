@@ -12,4 +12,13 @@ export const MODE_DEFAULTS: Record<GlyphMode, Partial<RenderSettings>> = {
   emoji: { columns: 28, dither: 'none', contrast: 8, colorMode: 'source' },
   custom: { columns: 64, dither: 'none', contrast: 14, mapping: 'density' },
   illusion: { columns: 72, dither: 'bayer', contrast: 36, edge: 18 },
+  // Terminal half-block pixels and the five craft renderers all read best in full
+  // color at their own column densities; craft modes quantize to a physical
+  // palette so they force colorMode to source (the palette does the reduction).
+  pixels: { columns: 100, colorMode: 'source', dither: 'none' },
+  lego: { columns: 48, colorMode: 'source' },
+  perler: { columns: 58, colorMode: 'source' },
+  stitch: { columns: 90, colorMode: 'source' },
+  knit: { columns: 60, colorMode: 'source' },
+  mc: { columns: 64, colorMode: 'source' },
 }

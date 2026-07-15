@@ -4,6 +4,7 @@ import { MODE_DEFAULTS } from './mode-defaults'
 
 const ALL_MODES: GlyphMode[] = [
   'ascii', 'contour', 'blocks', 'braille', 'halftone', 'emoji', 'custom', 'illusion',
+  'pixels', 'lego', 'perler', 'stitch', 'knit', 'mc',
 ]
 
 describe('MODE_DEFAULTS', () => {

@@ -1,14 +1,31 @@
 import type { Dimensions, GlyphArtwork, GlyphCell, RenderSettings, Sample } from './types'
 import { clamp, hexToRgb, perceivedLuminance } from './color'
 
+// Per-mode vertical aspect correction. Text cells are ~0.52 as wide as tall, so a
+// row of characters covers less height than its width; emoji tiles are nearly
+// square. Craft pieces (studs, beads, stitches, blocks) are square, so their
+// grids need 1.0; knit stitches are wider than tall, hence 0.78. Pixels stack two
+// samples per character cell, doubling the 0.52 text value to 1.04.
+function aspectCorrection(mode: RenderSettings['mode']): number {
+  switch (mode) {
+    case 'emoji': return 0.95
+    case 'pixels': return 1.04
+    case 'knit': return 0.78
+    case 'lego':
+    case 'perler':
+    case 'stitch':
+    case 'mc': return 1.0
+    default: return 0.52
+  }
+}
+
 export function targetDimensions(
   width: number,
   height: number,
   settings: Pick<RenderSettings, 'mode' | 'columns'>,
 ): Dimensions {
   const columns = Math.max(8, Math.round(settings.columns))
-  const aspectCorrection = settings.mode === 'emoji' ? 0.95 : 0.52
-  const rows = Math.max(1, Math.round((height / width) * columns * aspectCorrection))
+  const rows = Math.max(1, Math.round((height / width) * columns * aspectCorrection(settings.mode)))
   return { columns, rows }
 }
 

@@ -1,13 +1,19 @@
 import {
   Aperture,
   Blocks,
+  Boxes,
   Braces,
   Check,
   CircleDot,
   Grip,
   Languages,
+  LayoutGrid,
+  Scissors,
+  Shirt,
   Sparkles,
   Spline,
+  SquareStack,
+  ToyBrick,
   WandSparkles,
 } from 'lucide-react'
 import { cn } from '../lib/cn'
@@ -24,6 +30,12 @@ const MODE_ICONS: Record<GlyphMode, typeof Braces> = {
   emoji: Sparkles,
   custom: WandSparkles,
   illusion: Aperture,
+  pixels: SquareStack,
+  lego: ToyBrick,
+  perler: LayoutGrid,
+  stitch: Scissors,
+  knit: Shirt,
+  mc: Boxes,
 }
 
 export function ModePicker() {

@@ -24,6 +24,15 @@ export const MODE_GLYPHS: Record<GlyphMode, string> = {
   emoji: '▫️⚫🟤🟥🍊🟧🌕🟨🟩🌲🩵🟦🌊🟪🍇🩷🌸⬜☁️',
   custom: '⠀ .o+=#@',
   illusion: '⠀ ·:+x#█',
+  // Pixels emit the upper half block; craft modes emit the full block. Craft
+  // previews render on canvas, not the message grid, but every mode needs a glyph
+  // vocabulary entry for the bubble-fit width estimate.
+  pixels: '⠀▀',
+  lego: '⠀█',
+  perler: '⠀█',
+  stitch: '⠀█',
+  knit: '⠀█',
+  mc: '⠀█',
 }
 
 function messageContext() {

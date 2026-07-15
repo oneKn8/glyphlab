@@ -37,6 +37,7 @@ const KEYS: Record<keyof RenderSettings, string> = {
   subcell: 'u',
   autoLevels: 'a',
   palette: 'l',
+  aidaCount: 'n',
 }
 
 function encodeBase64(input: string): string {

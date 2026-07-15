@@ -7,9 +7,13 @@ export type {
   GlyphArtwork,
   Sample,
   Dimensions,
+  CraftId,
+  CraftColorCount,
+  CraftReport,
 } from './types'
 export {
   COLOR_MODES,
+  CRAFT_IDS,
   DEFAULT_SETTINGS,
   DITHER_MODES,
   GLYPH_MODES,
@@ -53,3 +57,7 @@ export { ditherLuminance } from './dither'
 
 export { getRamp } from './renderers/density'
 export { RENDERERS, renderGlyphs, type Renderer } from './renderers'
+
+export { renderCraft, craftPainter } from './renderers/craft'
+export { renderPixels } from './renderers/pixels'
+export { CRAFT_PALETTES, type CraftPalette, type CraftPaletteColor } from './craft-palettes'

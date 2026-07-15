@@ -9,8 +9,20 @@ export const GLYPH_MODES = [
   'emoji',
   'custom',
   'illusion',
+  'pixels',
+  'lego',
+  'perler',
+  'stitch',
+  'knit',
+  'mc',
 ] as const
 export type GlyphMode = (typeof GLYPH_MODES)[number]
+
+// The five craft renderers, a subset of GLYPH_MODES. Kept as its own const array
+// so CRAFT_PALETTES can key on it exhaustively and craft.ts can iterate it. The
+// palette metadata module is the single source of truth for their color data.
+export const CRAFT_IDS = ['lego', 'perler', 'stitch', 'knit', 'mc'] as const
+export type CraftId = (typeof CRAFT_IDS)[number]
 export const DITHER_MODES = [
   'none',
   'bayer',
@@ -51,6 +63,10 @@ export interface RenderSettings {
   subcell: SubcellMode
   autoLevels: boolean
   palette: string
+  // Cross-stitch fabric count (stitches per inch): only the stitch craft reads it,
+  // driving the printed physical size. Constrained to the standard 11/14/16/18 set
+  // by settings-guard; other modes ignore it.
+  aidaCount: number
 }
 
 export interface GlyphCell {
@@ -63,12 +79,38 @@ export interface GlyphCell {
   background?: string
 }
 
+// One palette color's usage in a finished craft render. code is the craft's real
+// ordering key (BrickLink color id, Perler product code, DMC floss code, yarn
+// name, Minecraft block id); count is how many cells resolved to it.
+export interface CraftColorCount {
+  name: string
+  code: string
+  hex: string
+  count: number
+}
+
+// The bill-of-materials + physical-size record a craft render carries. counts is
+// sorted descending by count and lists used colors only; totalCells equals
+// columns * rows and the sum of every count. physical is the buildable size:
+// widthMm/heightMm in millimetres plus a human-readable label per craft.
+export interface CraftReport {
+  craft: CraftId
+  columns: number
+  rows: number
+  totalCells: number
+  counts: CraftColorCount[]
+  physical: { widthMm: number; heightMm: number; label: string }
+}
+
 export interface GlyphArtwork {
   rows: GlyphCell[][]
   text: string
   columns: number
   rowCount: number
   sourceAspect: number
+  // Present only for craft renders (lego/perler/stitch/knit/mc): the per-render
+  // bill of materials and physical dimensions. Absent for every other mode.
+  craft?: CraftReport
 }
 
 export interface Sample {
@@ -103,4 +145,5 @@ export const DEFAULT_SETTINGS: RenderSettings = {
   subcell: '1x1',
   autoLevels: false,
   palette: 'xterm256',
+  aidaCount: 14,
 }

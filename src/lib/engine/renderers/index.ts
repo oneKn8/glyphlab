@@ -7,6 +7,8 @@ import { renderContour } from './contour'
 import { renderHalftone } from './halftone'
 import { renderSubcellMode } from './subcell'
 import { buildGlyphAtlas, renderStructural } from './structural'
+import { renderPixels } from './pixels'
+import { renderCraft } from './craft'
 
 export type Renderer = (image: ImageData, settings: RenderSettings, dims: Dimensions) => GlyphArtwork
 
@@ -19,6 +21,15 @@ export const RENDERERS: Record<GlyphMode, Renderer> = {
   halftone: renderHalftone,
   braille: renderBraille,
   emoji: renderEmoji,
+  pixels: renderPixels,
+  // Craft renderers share one core; each wrapper pins its craft id. renderCraft
+  // derives its own square/knit dimensions internally, so the passed dims (from
+  // the same targetDimensions call) are informational only.
+  lego: (image, settings) => renderCraft(image, settings, 'lego'),
+  perler: (image, settings) => renderCraft(image, settings, 'perler'),
+  stitch: (image, settings) => renderCraft(image, settings, 'stitch'),
+  knit: (image, settings) => renderCraft(image, settings, 'knit'),
+  mc: (image, settings) => renderCraft(image, settings, 'mc'),
 }
 
 // Structure mapping needs a rasterized glyph atlas, which requires a browser

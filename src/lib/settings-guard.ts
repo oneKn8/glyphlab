@@ -31,17 +31,33 @@ export const EMOJI_COLUMN_MAX = 52
 
 export type SourceKind = 'still' | 'animation' | 'live'
 
-// The effective column ceiling for a mode on a given source. Emoji and live are
-// independent constraints; the tighter of the two wins so no combination slips
-// past (emoji-on-camera stays at the emoji cap, already below the live cap).
+// Per-mode column ceilings. Heavier per-cell work (emoji tiles, craft canvas
+// painters, per-piece bills of materials) caps lower than plain text so a render
+// stays interactive; modes absent here use the default COLUMN_MAX.
+const MODE_COLUMN_CAP: Partial<Record<GlyphMode, number>> = {
+  emoji: EMOJI_COLUMN_MAX,
+  lego: 96,
+  mc: 96,
+  knit: 120,
+  perler: 116,
+  stitch: 160,
+  pixels: 160,
+}
+
+// The effective column ceiling for a mode on a given source. The mode cap and the
+// live cap are independent constraints; the tighter of the two wins so no
+// combination slips past (emoji-on-camera stays at the emoji cap, already below
+// the live cap).
 export function maxColumnsForMode(mode: GlyphMode, sourceKind?: SourceKind | null): number {
-  const modeCap = mode === 'emoji' ? EMOJI_COLUMN_MAX : COLUMN_MAX
+  const modeCap = MODE_COLUMN_CAP[mode] ?? COLUMN_MAX
   const sourceCap = sourceKind === 'live' ? LIVE_COLUMN_CAP : COLUMN_MAX
   return Math.min(modeCap, sourceCap)
 }
 
 const MAX_RAMP_GRAPHEMES = 64
 const HEX_COLOR = /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/
+// The only cross-stitch fabric counts the stitch renderer supports.
+const AIDA_COUNTS = [11, 14, 16, 18]
 
 function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
   let num: number
@@ -65,6 +81,11 @@ function coerceBoolean(value: unknown, fallback: boolean): boolean {
 
 function validColor(value: unknown, fallback: string): string {
   return typeof value === 'string' && HEX_COLOR.test(value) ? value : fallback
+}
+
+function sanitizeAidaCount(value: unknown, fallback: number): number {
+  const num = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN
+  return AIDA_COUNTS.includes(num) ? num : fallback
 }
 
 function sanitizeRamp(value: unknown, fallback: string): string {
@@ -113,5 +134,6 @@ export function sanitizeSettings(raw: unknown, sourceKind?: SourceKind | null): 
     subcell: whitelist(source.subcell, SUBCELL_MODES, d.subcell),
     autoLevels: coerceBoolean(source.autoLevels, d.autoLevels),
     palette: whitelist(source.palette, PALETTE_IDS, d.palette),
+    aidaCount: sanitizeAidaCount(source.aidaCount, d.aidaCount),
   }
 }

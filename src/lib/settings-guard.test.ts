@@ -100,6 +100,27 @@ describe('sanitizeSettings', () => {
     const valid: RenderSettings = { ...DEFAULT_SETTINGS, mode: 'blocks', columns: 140, contrast: 33, palette: PALETTE_IDS[0] }
     expect(sanitizeSettings(valid)).toEqual(valid)
   })
+
+  it('accepts the four allowed aida counts and rejects anything else to 14', () => {
+    for (const count of [11, 14, 16, 18]) {
+      expect(sanitizeSettings({ aidaCount: count }).aidaCount).toBe(count)
+      expect(sanitizeSettings({ aidaCount: String(count) }).aidaCount).toBe(count)
+    }
+    for (const bad of [13, 0, -1, 20, 14.5, 'aida', null, {}, NaN, Infinity]) {
+      expect(sanitizeSettings({ aidaCount: bad }).aidaCount).toBe(DEFAULT_SETTINGS.aidaCount)
+    }
+    // absent field defaults to 14
+    expect(sanitizeSettings({}).aidaCount).toBe(14)
+  })
+
+  it('clamps craft and pixels columns to their per-mode ceilings', () => {
+    expect(sanitizeSettings({ mode: 'lego', columns: 999 }).columns).toBe(96)
+    expect(sanitizeSettings({ mode: 'mc', columns: 999 }).columns).toBe(96)
+    expect(sanitizeSettings({ mode: 'perler', columns: 999 }).columns).toBe(116)
+    expect(sanitizeSettings({ mode: 'knit', columns: 999 }).columns).toBe(120)
+    expect(sanitizeSettings({ mode: 'stitch', columns: 999 }).columns).toBe(160)
+    expect(sanitizeSettings({ mode: 'pixels', columns: 999 }).columns).toBe(160)
+  })
 })
 
 describe('maxColumnsForMode', () => {
