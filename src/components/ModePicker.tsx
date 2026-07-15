@@ -1,0 +1,53 @@
+import { Aperture, Blocks, Braces, Check, ScanLine, Sparkles, WandSparkles } from 'lucide-react'
+import { cn } from '../lib/cn'
+import type { GlyphMode } from '../lib/glyph-engine'
+import { MODES, useStore } from '../state/store'
+import { SectionTitle } from './SectionTitle'
+
+const MODE_ICONS: Record<GlyphMode, typeof Braces> = {
+  ascii: Braces,
+  blocks: Blocks,
+  braille: ScanLine,
+  emoji: Sparkles,
+  custom: WandSparkles,
+  illusion: Aperture,
+}
+
+export function ModePicker() {
+  const { state, changeMode } = useStore()
+  return (
+    <div className="mt-7">
+      <SectionTitle icon={Braces}>Render language</SectionTitle>
+      <div className="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-1" role="radiogroup" aria-label="Render language">
+        {MODES.map((mode) => {
+          const Icon = MODE_ICONS[mode.id]
+          const selected = state.settings.mode === mode.id
+          return (
+            <label
+              key={mode.id}
+              className={cn(
+                'relative flex min-w-0 items-center gap-3 border px-3 py-2.5 text-left has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-amber-400',
+                selected ? 'border-amber-400 bg-amber-400 text-zinc-950' : 'border-zinc-800 bg-zinc-900/40 hover:border-zinc-600',
+              )}
+            >
+              <input
+                className="absolute inset-0 z-10 cursor-pointer opacity-0"
+                type="radio"
+                name="render-mode"
+                value={mode.id}
+                checked={selected}
+                onChange={() => changeMode(mode.id)}
+              />
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0">
+                <span className="block truncate text-xs font-bold">{mode.label}</span>
+                <span className={cn('hidden truncate text-[10px] xl:block', selected ? 'text-zinc-800' : 'text-zinc-500')}>{mode.short}</span>
+              </span>
+              {selected && <Check aria-hidden="true" className="ml-auto hidden size-3.5 xl:block" />}
+            </label>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
