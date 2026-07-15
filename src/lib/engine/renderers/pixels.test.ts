@@ -58,6 +58,11 @@ describe('renderPixels', () => {
     }
   })
 
+  it('leaves cellAspect undefined so the default monospace metrics apply', () => {
+    const artwork = renderPixels(solid(16, 16, 200), settings({}), { columns: 4, rows: 2 })
+    expect(artwork.cellAspect).toBeUndefined()
+  })
+
   it('is deterministic', () => {
     const image = split(16, 16, [210, 40, 90], [30, 120, 200])
     const config = settings({ colorMode: 'source' })

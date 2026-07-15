@@ -44,8 +44,15 @@ export const GLYPH_LINE_HEIGHT = 1.12
 // Pure geometry for an artwork at a given scale. Testable without a canvas.
 export function artworkMetrics(artwork: GlyphArtwork, scale = 2): RasterMetrics {
   const fontSize = 14 * scale
-  const cellWidth = fontSize * GLYPH_CELL_ASPECT
   const lineHeight = fontSize * GLYPH_LINE_HEIGHT
+  // An artwork may carry an explicit cell aspect (craft studs/beads are square,
+  // knit stitches follow the gauge). When set, the cell width derives from the
+  // line height so a square cellAspect draws a square cell; lineHeight always
+  // comes from fontSize so overall scale stays stable across modes. Absent, the
+  // default monospace glyph width is used, byte-identical to the original.
+  const cellWidth = artwork.cellAspect !== undefined
+    ? lineHeight * artwork.cellAspect
+    : fontSize * GLYPH_CELL_ASPECT
   const padding = fontSize
   return {
     fontSize,

@@ -21,12 +21,13 @@ describe('CRAFT_PALETTES', () => {
 
   it('carries the verified palette sizes', () => {
     // Counts are the researched dataset sizes. perler is 50 (the full verified
-    // set), not the 48 the addendum rounded to.
+    // set), not the 48 the addendum rounded to. mc is 16 wool + 16 terracotta =
+    // 32: concrete is dropped because it shares wool's map color (see below).
     expect(CRAFT_PALETTES.lego.colors.length).toBe(45)
     expect(CRAFT_PALETTES.perler.colors.length).toBe(50)
     expect(CRAFT_PALETTES.stitch.colors.length).toBe(125)
     expect(CRAFT_PALETTES.knit.colors.length).toBe(26)
-    expect(CRAFT_PALETTES.mc.colors.length).toBe(48)
+    expect(CRAFT_PALETTES.mc.colors.length).toBe(32)
   })
 
   it('uses unique codes within each palette so bill-of-materials tallies never merge two colors', () => {
@@ -34,6 +35,16 @@ describe('CRAFT_PALETTES', () => {
       const codes = CRAFT_PALETTES[craft].colors.map((c) => c.code)
       expect(new Set(codes).size).toBe(codes.length)
     }
+  })
+
+  it('gives Minecraft only reachable, distinct map colors (no wool/concrete hex twins)', () => {
+    // Concrete was removed because every concrete block shared a byte-identical
+    // map color with its same-dye wool block, so a nearest-color match could
+    // never pick it. What remains (wool + terracotta) must be hex-distinct, or a
+    // block would again be unreachable in the render, BOM and mcfunction.
+    const hexes = CRAFT_PALETTES.mc.colors.map((c) => c.hex.toLowerCase())
+    expect(new Set(hexes).size).toBe(hexes.length)
+    expect(CRAFT_PALETTES.mc.colors.some((c) => c.code.includes('concrete'))).toBe(false)
   })
 
   it('carries the craft-specific physical metadata', () => {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type CraftId, type GlyphCell, type RenderSettings } from '../types'
-import { CRAFT_PALETTES } from '../craft-palettes'
+import { CRAFT_PALETTES, KNIT_GAUGE } from '../craft-palettes'
+import { perceivedLuminance } from '../color'
 import { targetDimensions } from '../sampling'
+import { GLYPH_CELL_ASPECT, GLYPH_LINE_HEIGHT } from '../../raster'
 import { craftPainter, renderCraft } from './craft'
 
 const CRAFTS: CraftId[] = ['lego', 'perler', 'stitch', 'knit', 'mc']
@@ -131,19 +133,60 @@ describe('targetDimensions craft aspects', () => {
     }
   })
 
-  it('gives knit the 0.78 stitch aspect', () => {
+  it('gives knit the gauge ratio (rows > stitches: a stitch is wider than tall)', () => {
+    // The correction must be the RECIPROCAL of the old 0.78 stitch aspect, i.e.
+    // rows/stitches = 26/20 = 1.3, so a square source knits up square.
     const dims = targetDimensions(square.width, square.height, { mode: 'knit', columns: 50 })
-    expect(dims.rows).toBe(Math.round(50 * 0.78))
+    expect(dims.rows).toBe(Math.round(50 * (KNIT_GAUGE.rows / KNIT_GAUGE.stitches)))
+    expect(dims.rows).toBeGreaterThan(dims.columns)
   })
 
-  it('gives pixels the doubled 1.04 character-cell aspect', () => {
+  it('gives pixels the rasterizer cell ratio, not double it (square on screen)', () => {
+    // pixels emits `rows` full-height lines; the 2x vertical subsampling is
+    // internal, so the correction is the exact cell ratio, ~0.554, not 1.04.
     const dims = targetDimensions(square.width, square.height, { mode: 'pixels', columns: 50 })
-    expect(dims.rows).toBe(Math.round(50 * 1.04))
+    expect(dims.rows).toBe(Math.round(50 * (GLYPH_CELL_ASPECT / GLYPH_LINE_HEIGHT)))
+    // A square source must display near-square: rows * lineHeight ~ cols * cellWidth.
+    const displayAspect = (dims.rows * GLYPH_LINE_HEIGHT) / (dims.columns * GLYPH_CELL_ASPECT)
+    expect(displayAspect).toBeGreaterThan(0.95)
+    expect(displayAspect).toBeLessThan(1.05)
   })
 
   it('leaves text and emoji aspects unchanged', () => {
     expect(targetDimensions(square.width, square.height, { mode: 'ascii', columns: 50 }).rows).toBe(Math.round(50 * 0.52))
     expect(targetDimensions(square.width, square.height, { mode: 'emoji', columns: 50 }).rows).toBe(Math.round(50 * 0.95))
+  })
+})
+
+describe('renderCraft cell aspect and quantized luminance', () => {
+  it('tags square crafts with cellAspect 1.0 and knit with the gauge ratio', () => {
+    for (const mode of ['lego', 'perler', 'stitch', 'mc'] as const) {
+      const art = renderCraft(sweep(40, 40), settings({ mode, columns: 24 }), mode)
+      expect(art.cellAspect).toBe(1.0)
+    }
+    const knit = renderCraft(sweep(40, 40), settings({ mode: 'knit', columns: 24 }), 'knit')
+    expect(knit.cellAspect).toBeCloseTo(KNIT_GAUGE.rows / KNIT_GAUGE.stitches, 10)
+  })
+
+  it('a square source in knit finishes near-square (physical W/H within 5%)', () => {
+    const art = renderCraft(sweep(100, 100), settings({ mode: 'knit', columns: 60 }), 'knit')
+    const { widthMm, heightMm } = art.craft!.physical
+    expect(widthMm / heightMm).toBeGreaterThan(0.95)
+    expect(widthMm / heightMm).toBeLessThan(1.05)
+  })
+
+  it('stores each cell the quantized palette color luminance, not the source sample', () => {
+    for (const craft of CRAFTS) {
+      const art = renderCraft(sweep(48, 48), settings({ mode: craft, columns: 32 }), craft)
+      const byHex = new Map(CRAFT_PALETTES[craft].colors.map((c) => [c.hex, c.hex]))
+      for (const cell of art.rows.flat()) {
+        const hex = byHex.get(cell.color)!
+        const r = parseInt(hex.slice(1, 3), 16)
+        const g = parseInt(hex.slice(3, 5), 16)
+        const b = parseInt(hex.slice(5, 7), 16)
+        expect(cell.luminance).toBeCloseTo(perceivedLuminance(r, g, b), 10)
+      }
+    }
   })
 })
 

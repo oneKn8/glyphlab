@@ -29,6 +29,19 @@ export const COLUMN_MIN = 8
 export const COLUMN_MAX = 160
 export const EMOJI_COLUMN_MAX = 52
 
+// Tone control ranges. These are the single source of truth for the four tone
+// sliders (Contrast, Exposure, Gamma, Saturation): the TreatmentPanel derives
+// every slider's min/max from here AND sanitizeSettings clamps to the same
+// bounds, so a persisted or shared value can never land outside what the thumb
+// can display. The slider envelope is canonical - sanitize narrows to it - which
+// keeps the thumb and the numeric readout in agreement on every crafted input.
+export const SETTING_RANGES = {
+  contrast: { min: -50, max: 80 },
+  brightness: { min: -50, max: 50 },
+  gamma: { min: 0.4, max: 2.2 },
+  saturation: { min: 0, max: 160 },
+} as const
+
 export type SourceKind = 'still' | 'animation' | 'live'
 
 // Per-mode column ceilings. Heavier per-cell work (emoji tiles, craft canvas
@@ -118,10 +131,10 @@ export function sanitizeSettings(raw: unknown, sourceKind?: SourceKind | null): 
   return {
     mode,
     columns: Math.round(clampNumber(source.columns, COLUMN_MIN, columnCeiling, Math.min(d.columns, columnCeiling))),
-    brightness: clampNumber(source.brightness, -100, 100, d.brightness),
-    contrast: clampNumber(source.contrast, -100, 100, d.contrast),
-    gamma: clampNumber(source.gamma, 0.2, 4, d.gamma),
-    saturation: clampNumber(source.saturation, 0, 200, d.saturation),
+    brightness: clampNumber(source.brightness, SETTING_RANGES.brightness.min, SETTING_RANGES.brightness.max, d.brightness),
+    contrast: clampNumber(source.contrast, SETTING_RANGES.contrast.min, SETTING_RANGES.contrast.max, d.contrast),
+    gamma: clampNumber(source.gamma, SETTING_RANGES.gamma.min, SETTING_RANGES.gamma.max, d.gamma),
+    saturation: clampNumber(source.saturation, SETTING_RANGES.saturation.min, SETTING_RANGES.saturation.max, d.saturation),
     threshold: clampNumber(source.threshold, 0, 1, d.threshold),
     edge: clampNumber(source.edge, 0, 100, d.edge),
     invert: coerceBoolean(source.invert, d.invert),

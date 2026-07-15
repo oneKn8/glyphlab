@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { artworkMetrics, drawArtworkToCanvas } from './raster'
+import { artworkMetrics, drawArtworkToCanvas, GLYPH_CELL_ASPECT, GLYPH_LINE_HEIGHT } from './raster'
 import type { GlyphArtwork, GlyphCell } from './glyph-engine'
 
-function artwork(columns: number, rowCount: number): GlyphArtwork {
-  return { rows: [], text: '', columns, rowCount, sourceAspect: 1 }
+function artwork(columns: number, rowCount: number, cellAspect?: number): GlyphArtwork {
+  return { rows: [], text: '', columns, rowCount, sourceAspect: 1, cellAspect }
 }
 
 function cellArtwork(rows: GlyphCell[][]): GlyphArtwork {
@@ -59,6 +59,31 @@ describe('artworkMetrics', () => {
 
   it('defaults to scale 2', () => {
     expect(artworkMetrics(artwork(10, 10)).fontSize).toBe(28)
+  })
+
+  it('is byte-identical when cellAspect is undefined (default monospace metrics)', () => {
+    const withAspect = artworkMetrics(artwork(30, 30, undefined), 2)
+    expect(withAspect.cellWidth).toBeCloseTo(28 * GLYPH_CELL_ASPECT)
+    expect(withAspect.lineHeight).toBeCloseTo(28 * GLYPH_LINE_HEIGHT)
+  })
+
+  it('honors cellAspect 1.0: square cells, and a square grid rasters square', () => {
+    const metrics = artworkMetrics(artwork(48, 48, 1.0), 2)
+    // A square cell aspect draws cellWidth == lineHeight...
+    expect(metrics.cellWidth).toBeCloseTo(metrics.lineHeight)
+    // ...so an equal grid (columns == rows) yields ratio columns/rows == 1 and a
+    // square canvas including the equal padding on both axes.
+    expect(metrics.width).toBe(metrics.height)
+    const cellRatio = (metrics.width - metrics.padding * 2) / (metrics.height - metrics.padding * 2)
+    expect(cellRatio).toBeCloseTo(48 / 48)
+  })
+
+  it('honors a wide cellAspect (knit gauge) by widening the cell, not the line', () => {
+    const aspect = 26 / 20
+    const metrics = artworkMetrics(artwork(20, 20, aspect), 2)
+    expect(metrics.lineHeight).toBeCloseTo(28 * GLYPH_LINE_HEIGHT)
+    expect(metrics.cellWidth).toBeCloseTo(metrics.lineHeight * aspect)
+    expect(metrics.cellWidth).toBeGreaterThan(metrics.lineHeight)
   })
 })
 

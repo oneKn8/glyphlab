@@ -3,7 +3,7 @@ import { cn } from '../lib/cn'
 import type { DitherMode, RenderSettings } from '../lib/glyph-engine'
 import { CRAFT_IDS, CRAFT_PALETTES, PALETTE_IDS } from '../lib/glyph-engine'
 import { MESSAGE_TARGETS, type MessageTarget } from '../lib/message-safe'
-import { maxColumnsForMode } from '../lib/settings-guard'
+import { maxColumnsForMode, SETTING_RANGES } from '../lib/settings-guard'
 import { useStore } from '../state/store'
 import { RangeControl } from './RangeControl'
 import { SectionTitle } from './SectionTitle'
@@ -34,15 +34,15 @@ export function TreatmentPanel() {
       <SectionTitle icon={SlidersHorizontal}>Treatment</SectionTitle>
       <div className="mt-4 space-y-5">
         <RangeControl id="columns" label="Resolution" value={settings.columns} min={8} max={columnMax} suffix=" col" onChange={(value) => update('columns', value)} />
-        <RangeControl id="contrast" label="Contrast" value={settings.contrast} min={-50} max={80} suffix="%" onChange={(value) => update('contrast', value)} />
-        <RangeControl id="brightness" label="Exposure" value={settings.brightness} min={-50} max={50} suffix="%" onChange={(value) => update('brightness', value)} />
-        <RangeControl id="gamma" label="Gamma" value={settings.gamma} min={0.4} max={2.2} step={0.1} onChange={(value) => update('gamma', value)} />
+        <RangeControl id="contrast" label="Contrast" value={settings.contrast} min={SETTING_RANGES.contrast.min} max={SETTING_RANGES.contrast.max} suffix="%" onChange={(value) => update('contrast', value)} />
+        <RangeControl id="brightness" label="Exposure" value={settings.brightness} min={SETTING_RANGES.brightness.min} max={SETTING_RANGES.brightness.max} suffix="%" onChange={(value) => update('brightness', value)} />
+        <RangeControl id="gamma" label="Gamma" value={settings.gamma} min={SETTING_RANGES.gamma.min} max={SETTING_RANGES.gamma.max} step={0.1} onChange={(value) => update('gamma', value)} />
         <RangeControl id="edge" label="Edge signal" value={settings.edge} min={0} max={100} suffix="%" onChange={(value) => update('edge', value)} />
         {(settings.mode === 'braille' || settings.mode === 'halftone') && (
           <RangeControl id="threshold" label="Dot threshold" value={Math.round(settings.threshold * 100)} min={10} max={90} suffix="%" onChange={(value) => update('threshold', value / 100)} />
         )}
         {settings.colorMode === 'source' && (
-          <RangeControl id="saturation" label="Saturation" value={settings.saturation} min={0} max={160} suffix="%" onChange={(value) => update('saturation', value)} />
+          <RangeControl id="saturation" label="Saturation" value={settings.saturation} min={SETTING_RANGES.saturation.min} max={SETTING_RANGES.saturation.max} suffix="%" onChange={(value) => update('saturation', value)} />
         )}
       </div>
 

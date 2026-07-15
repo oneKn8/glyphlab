@@ -1,16 +1,27 @@
 import type { Dimensions, GlyphArtwork, GlyphCell, RenderSettings, Sample } from './types'
 import { clamp, hexToRgb, perceivedLuminance } from './color'
+import { GLYPH_CELL_ASPECT, GLYPH_LINE_HEIGHT } from '../raster'
+import { KNIT_GAUGE } from './craft-palettes'
 
-// Per-mode vertical aspect correction. Text cells are ~0.52 as wide as tall, so a
-// row of characters covers less height than its width; emoji tiles are nearly
-// square. Craft pieces (studs, beads, stitches, blocks) are square, so their
-// grids need 1.0; knit stitches are wider than tall, hence 0.78. Pixels stack two
-// samples per character cell, doubling the 0.52 text value to 1.04.
+// The aspect correction is the drawn cell's width/height ratio: with
+// rows = round((h/w) * columns * correction) the rendered image keeps the
+// source's shape (a circle stays a circle) on screen and in export.
+//
+// - pixels stacks two samples per character cell but still emits `rows` lines of
+//   full line height, so its on-screen geometry equals a plain full-cell render.
+//   The correction is therefore the rasterizer's own cell ratio (imported so the
+//   two cannot drift), NOT double it - the 2x subsampling buys vertical detail,
+//   not vertical size, so counting it here (the old 1.04) stretched pixels ~1.9x.
+// - craft studs/beads/blocks/stitches are square (1.0); a knit stitch is wider
+//   than tall, so rows outnumber stitches by the gauge ratio rows/stitches.
+const PIXELS_ASPECT = GLYPH_CELL_ASPECT / GLYPH_LINE_HEIGHT
+const KNIT_ASPECT = KNIT_GAUGE.rows / KNIT_GAUGE.stitches
+
 function aspectCorrection(mode: RenderSettings['mode']): number {
   switch (mode) {
     case 'emoji': return 0.95
-    case 'pixels': return 1.04
-    case 'knit': return 0.78
+    case 'pixels': return PIXELS_ASPECT
+    case 'knit': return KNIT_ASPECT
     case 'lego':
     case 'perler':
     case 'stitch':

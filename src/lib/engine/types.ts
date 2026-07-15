@@ -108,6 +108,12 @@ export interface GlyphArtwork {
   columns: number
   rowCount: number
   sourceAspect: number
+  // Width/height of one drawn cell. Undefined means the default monospace glyph
+  // metrics (GLYPH_CELL_ASPECT / GLYPH_LINE_HEIGHT) exactly as before. Craft
+  // renders set it - 1.0 for square studs/beads/blocks/stitches, the knit gauge
+  // ratio for knit - so the canvas preview and PNG match the square (or gauge)
+  // physical pieces and the exported pattern chart instead of stretching.
+  cellAspect?: number
   // Present only for craft renders (lego/perler/stitch/knit/mc): the per-render
   // bill of materials and physical dimensions. Absent for every other mode.
   craft?: CraftReport

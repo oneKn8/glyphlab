@@ -5,12 +5,13 @@ import {
   hexToRgb,
   mixColor,
   nearestInPalette,
+  perceivedLuminance,
   toPaletteEntry,
   type PaletteEntry,
   type Rgb,
 } from '../color'
 import { adjustSamples, createSamples, makeArtwork, targetDimensions } from '../sampling'
-import { CRAFT_PALETTES, type CraftPaletteColor } from '../craft-palettes'
+import { CRAFT_PALETTES, KNIT_GAUGE, type CraftPaletteColor } from '../craft-palettes'
 
 // Re-exported so the craft renderer module satisfies the shared contract as the
 // single import surface (types live in ../types to avoid an import cycle with
@@ -49,12 +50,18 @@ const CRAFT_PALETTE_ENTRIES: Record<CraftId, CraftEntry[]> = {
   mc: buildEntries(CRAFT_PALETTES.mc.colors),
 }
 
-// A common worsted-weight ball-band gauge (per 10 cm). Knit stitches are wider
-// than tall, so 20 sts x 26 rows yields the ~0.78 stitch aspect the renderer uses
-// for row estimation; the two must agree or the chart and the size would disagree.
-const KNIT_GAUGE = { stitches: 20, rows: 26 }
 // A Minecraft block is one cubic metre.
 const MC_BLOCK_MM = 1000
+
+// Drawn cell width/height per craft. Studs, beads, blocks and full crosses are
+// square; a knit stitch is wider than tall by the gauge ratio (rows/stitches).
+// This is the value the rasterizer honors via GlyphArtwork.cellAspect and the
+// same ratio sampling uses to size the grid, so preview, chart and physical size
+// all agree.
+const KNIT_CELL_ASPECT = KNIT_GAUGE.rows / KNIT_GAUGE.stitches
+function cellAspectFor(craft: CraftId): number {
+  return craft === 'knit' ? KNIT_CELL_ASPECT : 1.0
+}
 
 function craftPhysical(
   craft: CraftId,
@@ -106,8 +113,9 @@ function craftPhysical(
 
 // Quantize each sampled cell to the craft's physical palette by OKLab distance,
 // tallying a bill of materials as it goes. Tone controls are honored through the
-// shared adjustSamples stage; the craft aspect (square for most, 0.78 for knit)
-// comes from targetDimensions keyed on the craft id.
+// shared adjustSamples stage; the craft grid aspect (square for most, the knit
+// gauge ratio for knit) comes from targetDimensions keyed on the craft id, and
+// the matching drawn cell aspect is carried on the artwork for the rasterizer.
 export function renderCraft(image: ImageData, settings: RenderSettings, craft: CraftId): GlyphArtwork {
   const dims = targetDimensions(image.width, image.height, { mode: craft, columns: settings.columns })
   const { columns, rows } = dims
@@ -122,11 +130,17 @@ export function renderCraft(image: ImageData, settings: RenderSettings, craft: C
     const existing = tally.get(entry.code)
     if (existing) existing.count += 1
     else tally.set(entry.code, { name: entry.name, code: entry.code, hex: entry.hex, count: 1 })
-    return { char: CRAFT_CHAR, color: entry.hex, luminance: sample.luminance }
+    // Store the QUANTIZED color's luminance, not the source sample's. The
+    // fidelity meter correlates this against a fresh source sample, so a palette
+    // that reproduces the tone well scores high and one that cannot (a saturated
+    // photo forced into 26 yarn shades) honestly scores below 100 instead of a
+    // structural 100 for every non-inverted craft render.
+    return { char: CRAFT_CHAR, color: entry.hex, luminance: perceivedLuminance(entry.r, entry.g, entry.b) }
   }))
 
   const counts = Array.from(tally.values()).sort((a, b) => b.count - a.count)
   const artwork = makeArtwork(outputRows, image)
+  artwork.cellAspect = cellAspectFor(craft)
   artwork.craft = {
     craft,
     columns,

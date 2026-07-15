@@ -288,14 +288,17 @@ const DMC_COLORS: CraftPaletteColor[] = [
 // (0/O, 1/l/I, 8/B) deliberately excluded. Source: dmc.json symbol set.
 const STITCH_SYMBOLS: string[] = [...'XO@#%&*HAEKMWZSVYUTNRPFLCDGJBQ+=?!$2345679<>~']
 
-// Minecraft blocks (16 wool + 16 concrete + 16 terracotta), Java 1.13+ flattened
-// ids. RGB are the game's canonical MAP base colors (minecraft.wiki Map item
-// format "Base colors" table) - the correct dataset for matching pixels to
-// blocks. CAVEAT: wool and concrete of the same dye SHARE a map base color, so
-// their hex is identical here; the vivid concrete texture average is not a
-// citable published value, so it was not invented. Terracotta has its own 16
-// distinct base colors. On exact ties, nearest-match resolves to the first
-// listed (wool), which is the cheaper build material.
+// Minecraft blocks (16 wool + 16 terracotta), Java 1.13+ flattened ids. RGB are
+// the game's canonical MAP base colors (minecraft.wiki Map item format "Base
+// colors" table) - the correct dataset for matching pixels to blocks. Concrete
+// is deliberately NOT in this matching set: every concrete block shares a
+// byte-identical map base color with its same-dye wool block, so a nearest-color
+// match can never tell them apart and would always resolve to the earlier-listed
+// wool - the 16 concrete entries were dead, unreachable data. A builder who
+// prefers concrete's vivid texture can substitute the same-dye concrete block
+// for any wool id at zero color cost (minecraft:white_concrete for
+// minecraft:white_wool, and so on). Terracotta keeps its own 16 distinct base
+// colors, so all 32 entries below are reachable and mutually distinct.
 const MINECRAFT_COLORS: CraftPaletteColor[] = [
   { code: 'minecraft:white_wool', name: 'White Wool', hex: '#FFFFFF' },
   { code: 'minecraft:orange_wool', name: 'Orange Wool', hex: '#D87F33' },
@@ -313,22 +316,6 @@ const MINECRAFT_COLORS: CraftPaletteColor[] = [
   { code: 'minecraft:green_wool', name: 'Green Wool', hex: '#667F33' },
   { code: 'minecraft:red_wool', name: 'Red Wool', hex: '#993333' },
   { code: 'minecraft:black_wool', name: 'Black Wool', hex: '#191919' },
-  { code: 'minecraft:white_concrete', name: 'White Concrete', hex: '#FFFFFF' },
-  { code: 'minecraft:orange_concrete', name: 'Orange Concrete', hex: '#D87F33' },
-  { code: 'minecraft:magenta_concrete', name: 'Magenta Concrete', hex: '#B24CD8' },
-  { code: 'minecraft:light_blue_concrete', name: 'Light Blue Concrete', hex: '#6699D8' },
-  { code: 'minecraft:yellow_concrete', name: 'Yellow Concrete', hex: '#E5E533' },
-  { code: 'minecraft:lime_concrete', name: 'Lime Concrete', hex: '#7FCC19' },
-  { code: 'minecraft:pink_concrete', name: 'Pink Concrete', hex: '#F27FA5' },
-  { code: 'minecraft:gray_concrete', name: 'Gray Concrete', hex: '#4C4C4C' },
-  { code: 'minecraft:light_gray_concrete', name: 'Light Gray Concrete', hex: '#999999' },
-  { code: 'minecraft:cyan_concrete', name: 'Cyan Concrete', hex: '#4C7F99' },
-  { code: 'minecraft:purple_concrete', name: 'Purple Concrete', hex: '#7F3FB2' },
-  { code: 'minecraft:blue_concrete', name: 'Blue Concrete', hex: '#334CB2' },
-  { code: 'minecraft:brown_concrete', name: 'Brown Concrete', hex: '#664C33' },
-  { code: 'minecraft:green_concrete', name: 'Green Concrete', hex: '#667F33' },
-  { code: 'minecraft:red_concrete', name: 'Red Concrete', hex: '#993333' },
-  { code: 'minecraft:black_concrete', name: 'Black Concrete', hex: '#191919' },
   { code: 'minecraft:white_terracotta', name: 'White Terracotta', hex: '#D1B1A1' },
   { code: 'minecraft:orange_terracotta', name: 'Orange Terracotta', hex: '#9F5224' },
   { code: 'minecraft:magenta_terracotta', name: 'Magenta Terracotta', hex: '#95576C' },
@@ -346,6 +333,14 @@ const MINECRAFT_COLORS: CraftPaletteColor[] = [
   { code: 'minecraft:red_terracotta', name: 'Red Terracotta', hex: '#8E3C2E' },
   { code: 'minecraft:black_terracotta', name: 'Black Terracotta', hex: '#251610' },
 ]
+
+// A common worsted-weight ball-band gauge (per 10 cm): 20 stitches by 26 rows.
+// A knit stitch is therefore wider than tall, so rows/stitches = 26/20 = 1.3 is
+// both the row multiplier that keeps a square source square and the drawn cell
+// width/height ratio (see engine/sampling aspectCorrection and renderer
+// cellAspect). Single source of truth so the chart, the preview and the reported
+// physical size cannot disagree.
+export const KNIT_GAUGE = { stitches: 20, rows: 26 } as const
 
 // Knit yarn palette (26 generic craft shades). HONEST CAVEAT: no yarn maker
 // (Red Heart / Yarnspirations included) publishes machine-readable hex - their

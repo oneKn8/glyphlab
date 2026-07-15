@@ -53,7 +53,7 @@ export function ModePicker() {
       <div className="mt-3 space-y-5" role="radiogroup" aria-label="Render language">
         {MODE_SECTIONS.map((section) => (
           <div key={section.title}>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">{section.title}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">{section.title}</p>
             <div className="mt-2 grid grid-cols-2 gap-2 xl:grid-cols-1">
               {section.modes.map((id) => {
                 const mode = MODES.find((item) => item.id === id)

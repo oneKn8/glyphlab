@@ -132,4 +132,29 @@ describe('computeFidelity', () => {
     expect(result.score).toBe(0)
     expect(result.cells).toBe(0)
   })
+
+  it('measures real quantization loss for a craft render (not a structural 100)', () => {
+    // A color-rich source forced into the 26-shade knit yarn palette loses tone,
+    // so the meter must read a real correlation below 100 - the craft renderer
+    // now stores each cell the quantized color luminance, not the source sample
+    // (which would byte-match the reference and pin the score at 100 forever).
+    const data = new Uint8ClampedArray(80 * 80 * 4)
+    for (let y = 0; y < 80; y += 1) {
+      for (let x = 0; x < 80; x += 1) {
+        const i = (y * 80 + x) * 4
+        data[i] = Math.round((x / 79) * 255)
+        data[i + 1] = Math.round((y / 79) * 255)
+        data[i + 2] = Math.round(((x + y) / 158) * 255)
+        data[i + 3] = 255
+      }
+    }
+    const colorSource = { width: 80, height: 80, data } as ImageData
+    const craftCfg = settings({ mode: 'knit', columns: 40, colorMode: 'source' })
+    const artwork = renderGlyphs(colorSource, craftCfg)
+    const result = computeFidelity(artwork, colorSource, craftCfg)
+    expect(result.meaningful).toBe(true)
+    expect(result.correlation).not.toBeNull()
+    expect(result.score).toBeLessThan(100)
+    expect(result.score).toBeGreaterThan(80)
+  })
 })

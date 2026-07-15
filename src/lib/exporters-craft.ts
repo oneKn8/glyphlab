@@ -1,10 +1,11 @@
 // Craft pattern-chart and physical-export builders.
 //
 // Data provenance (no guessed values):
-// - Cross-stitch chart symbols: the verified 44-glyph pure-ASCII set, ordered
+// - Cross-stitch chart symbols: the verified 45-glyph pure-ASCII set, ordered
 //   most-distinct-first (source: DMC research, adrianj/CrossStitchCreator
-//   convention). One distinct symbol per color; beyond 44 used colors symbols
-//   are doubled and the legend states this honestly.
+//   convention). One distinct single glyph per color for the first 45; beyond
+//   that a unique two-glyph (band + base) pair per color, so every one of the
+//   125 DMC flosses gets a distinct chart symbol and the legend says so honestly.
 // - BrickLink Wanted List XML: root INVENTORY, item ITEM, ITEMTYPE=P,
 //   ITEMID=3024 (Plate 1 x 1), COLOR=BrickLink color id, MINQTY, CONDITION=N.
 //   Verified against BrickLink help ID 207 (Wanted List Mass Upload).
@@ -27,6 +28,19 @@ const PERLER_BOARD_SIZE = 29
 
 // mcfunction wall cap: setblock spam past this is impractical and slow to run.
 const MC_MAX = 96
+
+// Chart cell size in px. Every craft draws square cells except knit: a knit
+// stitch is wider than tall (20 sts x 26 rows / 10 cm), so knit cells are drawn
+// wider than tall by rows/stitches = 26/20, the way knitter's proportional graph
+// paper previews the real fabric shape.
+const CHART_CELL_PX = 14
+const KNIT_CHART_ASPECT = 26 / 20
+
+// Drawn cell width/height for a craft's chart. Height is fixed; knit widens.
+function chartCell(craft: CraftReport['craft']): { w: number; h: number } {
+  const h = CHART_CELL_PX
+  return { w: craft === 'knit' ? h * KNIT_CHART_ASPECT : h, h }
+}
 
 function escapeXml(value: string): string {
   return value
@@ -79,11 +93,18 @@ function contrastInk(color: string): string {
   return 0.299 * r + 0.587 * g + 0.114 * b > 140 ? '#000000' : '#ffffff'
 }
 
-// The i-th used color's chart symbol (single glyph, or doubled past the set).
+// The i-th used color's chart symbol. The first 45 colors get a single distinct
+// glyph. Past that, a two-glyph pair: a "band" glyph (which wrap we are in) then
+// the base glyph. (band, base) is unique for every index below 45 x 45 = 2025,
+// and the DMC palette holds only 125 colors, so every color keeps a distinct
+// symbol - no collision like the old index % 45 doubling, which aliased colors
+// 45 and 90 both to 'XX'. Two-char symbols never collide with the one-char
+// singles either, so the whole map is injective across the full palette.
 function symbolFor(index: number): string {
   const n = STITCH_SYMBOLS.length
   if (index < n) return STITCH_SYMBOLS[index]
-  return STITCH_SYMBOLS[index % n].repeat(2)
+  const band = Math.floor(index / n)
+  return STITCH_SYMBOLS[band] + STITCH_SYMBOLS[index % n]
 }
 
 interface ColorMeta {
@@ -113,10 +134,10 @@ function footerNote(report: CraftReport): string {
   const oversized = report.counts.length > STITCH_SYMBOLS.length
   switch (report.craft) {
     case 'stitch': {
-      const doubled = oversized
-        ? ` This chart uses ${report.counts.length} colors; symbols beyond ${STITCH_SYMBOLS.length} are doubled (two glyphs) to stay distinct.`
+      const paired = oversized
+        ? ` This chart uses ${report.counts.length} colors; the ${report.counts.length - STITCH_SYMBOLS.length} beyond the ${STITCH_SYMBOLS.length} single-glyph symbols each use a unique two-glyph pair, so every floss keeps a distinct symbol.`
         : ''
-      return `Cross-stitch chart. Finished size assumes the fabric count in the size line above; each square is one full cross.${doubled}`
+      return `Cross-stitch chart. Finished size assumes the fabric count in the size line above; each square is one full cross.${paired}`
     }
     case 'perler':
       return `Perler / Hama midi beads. Bold lines every ${PERLER_BOARD_SIZE} cells mark ${PERLER_BOARD_SIZE}x${PERLER_BOARD_SIZE} pegboard panel splits: ${panelCount(report)} panels total.`
@@ -125,7 +146,7 @@ function footerNote(report: CraftReport): string {
     case 'lego':
       return 'LEGO plate mosaic (1x1 plates, part 3024). Build on baseplates sized to the grid; bold rulers every 10 studs help align rows.'
     case 'mc':
-      return 'Minecraft block mosaic. Codes are Java Edition 1.13+ block ids across the wool / concrete / terracotta families.'
+      return 'Minecraft block mosaic. Codes are Java Edition 1.13+ block ids across the wool and terracotta families; each wool block shares its map color with the same-dye concrete block, so a concrete block may be substituted for any wool id at no color cost.'
     default:
       return ''
   }
@@ -157,6 +178,7 @@ function buildChartHtml(artwork: GlyphArtwork, report: CraftReport): string {
   const lookup = colorLookup(report)
   const cols = report.columns
   const rows = report.rows
+  const { w: cellW, h: cellH } = chartCell(report.craft)
 
   // Column-number header: numbers show at every 10th column ruler line.
   let head = '<th class="corner"></th>'
@@ -209,10 +231,11 @@ function buildChartHtml(artwork: GlyphArtwork, report: CraftReport): string {
   p.phys { font-family: "Courier New", monospace; font-size: 12px; margin: 0 0 16px; }
   .grid-wrap { overflow-x: auto; }
   table.chart { border-collapse: collapse; margin-bottom: 20px; }
-  table.chart td.cell { width: 14px; height: 14px; padding: 0; border: 1px solid #d9d9d9; text-align: center; font: 9px/14px "Courier New", monospace; }
+  table.chart td.cell { width: ${cellW}px; height: ${cellH}px; padding: 0; border: 1px solid #d9d9d9; text-align: center; font: 9px/${cellH}px "Courier New", monospace; }
   table.chart td.c10 { border-right: 2px solid #333333; }
   table.chart tr.r10 td { border-bottom: 2px solid #333333; }
-  table.chart th.cn, table.chart th.rn { font: 600 9px "Courier New", monospace; color: #333333; height: 16px; min-width: 16px; text-align: center; }
+  table.chart th.cn { font: 600 9px "Courier New", monospace; color: #333333; height: 16px; min-width: ${cellW}px; text-align: center; }
+  table.chart th.rn { font: 600 9px "Courier New", monospace; color: #333333; height: ${cellH}px; min-width: 16px; text-align: center; }
   table.chart th.c10 { border-right: 2px solid #333333; }
   table.legend { border-collapse: collapse; font-size: 12px; }
   table.legend th, table.legend td { border: 1px solid #cccccc; padding: 3px 8px; text-align: left; }
@@ -246,10 +269,10 @@ function buildChartSvg(artwork: GlyphArtwork, report: CraftReport): string {
   const cols = report.columns
   const rows = report.rows
 
-  const cell = 14
+  const { w: cellW, h: cellH } = chartCell(report.craft)
   const pad = 26 // top/left ruler gutter for numbers
-  const gridW = cols * cell
-  const gridH = rows * cell
+  const gridW = cols * cellW
+  const gridH = rows * cellH
   const legendTop = pad + gridH + 28
   const legendRowH = 22
   const legendH = 24 + report.counts.length * legendRowH + 40
@@ -272,16 +295,16 @@ function buildChartSvg(artwork: GlyphArtwork, report: CraftReport): string {
     const gridRow = artwork.rows[r] ?? []
     for (let c = 0; c < cols; c++) {
       const color = sanitizeColor(gridRow[c]?.color ?? '#ffffff')
-      const x = pad + c * cell
-      const y = pad + r * cell
+      const x = pad + c * cellW
+      const y = pad + r * cellH
       parts.push(
-        `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="${escapeXml(color)}" stroke="#dddddd" stroke-width="0.5"></rect>`,
+        `<rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" fill="${escapeXml(color)}" stroke="#dddddd" stroke-width="0.5"></rect>`,
       )
       if (stitch) {
         const info = lookup.get(hexKey(color))
         if (info) {
           parts.push(
-            `<text x="${x + cell / 2}" y="${y + cell - 4}" font-size="10" text-anchor="middle" fill="${contrastInk(color)}">${escapeXml(info.symbol)}</text>`,
+            `<text x="${x + cellW / 2}" y="${y + cellH - 4}" font-size="10" text-anchor="middle" fill="${contrastInk(color)}">${escapeXml(info.symbol)}</text>`,
           )
         }
       }
@@ -290,12 +313,12 @@ function buildChartSvg(artwork: GlyphArtwork, report: CraftReport): string {
 
   // Bold rulers + edge numbers every 10 cells.
   for (let c = 10; c <= cols; c += 10) {
-    const x = pad + c * cell
+    const x = pad + c * cellW
     parts.push(`<line x1="${x}" y1="${pad}" x2="${x}" y2="${pad + gridH}" stroke="#333333" stroke-width="1.5"></line>`)
     parts.push(`<text x="${x}" y="${pad - 6}" font-size="9" text-anchor="middle" fill="#333333">${c}</text>`)
   }
   for (let r = 10; r <= rows; r += 10) {
-    const y = pad + r * cell
+    const y = pad + r * cellH
     parts.push(`<line x1="${pad}" y1="${y}" x2="${pad + gridW}" y2="${y}" stroke="#333333" stroke-width="1.5"></line>`)
     parts.push(`<text x="${pad - 6}" y="${y + 3}" font-size="9" text-anchor="end" fill="#333333">${r}</text>`)
   }
@@ -341,23 +364,33 @@ export function buildMcFunction(artwork: GlyphArtwork): string {
   }
   const cols = report.columns
   const rows = report.rows
-  if (cols > MC_MAX || rows > MC_MAX) {
-    throw new Error(`Minecraft export is capped at ${MC_MAX}x${MC_MAX} blocks; this pattern is ${cols}x${rows}.`)
+  // Columns are bounded to MC_MAX by the settings guard (the mc column cap), so a
+  // wider grid can only come from a malformed report; that is the one impossible
+  // case we still refuse. Rows derive from the source aspect and are uncapped, so
+  // a tall image at the max column count legitimately overflows the block cap.
+  // Rather than refuse a render the user reached with the only size control, we
+  // emit the top MC_MAX rows and say so honestly in the header.
+  if (cols > MC_MAX) {
+    throw new Error(`Minecraft export is capped at ${MC_MAX}x${MC_MAX} blocks; this pattern is ${cols} columns wide. Lower the Resolution.`)
   }
+  const emittedRows = Math.min(rows, MC_MAX)
+  const cropped = rows > MC_MAX
 
   const codeByHex = new Map<string, string>()
   for (const color of report.counts) codeByHex.set(hexKey(color.hex), color.code)
 
   const header = [
     '# GlyphLab pattern',
-    `# ${cols}x${rows} blocks, ${report.totalCells} total`,
+    cropped
+      ? `# ${cols}x${rows} blocks (${report.totalCells} total), cropped to the top ${cols}x${emittedRows} to fit the ${MC_MAX}x${MC_MAX} cap - lower the Resolution for the full height`
+      : `# ${cols}x${rows} blocks, ${report.totalCells} total`,
     '# Minecraft Java Edition 1.13+ (flattened block ids). Stand facing the wall',
     '# and run: /function <namespace>:glyphlab',
   ]
 
   const halfCols = Math.floor(cols / 2)
   const lines: string[] = [...header]
-  for (let r = 0; r < rows; r++) {
+  for (let r = 0; r < emittedRows; r++) {
     const gridRow = artwork.rows[r] ?? []
     for (let c = 0; c < cols; c++) {
       const color = gridRow[c]?.color ?? '#000000'
@@ -366,7 +399,7 @@ export function buildMcFunction(artwork: GlyphArtwork): string {
         throw new Error(`Cell at row ${r}, column ${c} is not a palette color; cannot map to a block id.`)
       }
       const dx = c - halfCols
-      const dy = rows - r
+      const dy = emittedRows - r
       lines.push(`setblock ~${dx} ~${dy} ~ ${blockId}`)
     }
   }

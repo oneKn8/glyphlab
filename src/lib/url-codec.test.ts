@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { decodeSettings, encodeSettings, KNOWN_PALETTES } from './url-codec'
+import { SETTING_RANGES } from './settings-guard'
 import { DEFAULT_SETTINGS, type RenderSettings } from './engine'
 
 function settings(overrides: Partial<RenderSettings>): RenderSettings {
@@ -91,9 +92,11 @@ describe('hostile field values are clamped or whitelisted, never fatal', () => {
     expect(result).not.toBeNull()
     expect(result!.columns).toBeLessThanOrEqual(400)
     expect(result!.columns).toBeGreaterThanOrEqual(8)
-    expect(result!.brightness).toBe(-100)
-    expect(result!.gamma).toBeLessThanOrEqual(4)
-    expect(result!.saturation).toBe(0)
+    // The tone fields clamp to the shared slider bounds (SETTING_RANGES), not a
+    // wider internal range, so decoded values always fit the sliders that show them.
+    expect(result!.brightness).toBe(SETTING_RANGES.brightness.min)
+    expect(result!.gamma).toBeLessThanOrEqual(SETTING_RANGES.gamma.max)
+    expect(result!.saturation).toBe(SETTING_RANGES.saturation.min)
     expect(result!.threshold).toBe(1)
     expect(result!.edge).toBe(100)
   })

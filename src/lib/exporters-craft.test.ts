@@ -89,6 +89,21 @@ const MC_PALETTE: FixtureColor[] = [
   { name: 'Black', code: 'minecraft:black_wool', hex: '#191919' },
 ]
 
+const KNIT_PALETTE: FixtureColor[] = [
+  { name: 'White', code: 'White', hex: '#FFFFFF' },
+  { name: 'Black', code: 'Black', hex: '#000000' },
+  { name: 'Teal', code: 'Teal', hex: '#008080' },
+]
+
+// N distinct fake DMC-style flosses, to exercise symbolFor past its 45 singles.
+function distinctStitchPalette(n: number): FixtureColor[] {
+  return Array.from({ length: n }, (_, i) => ({
+    name: `Color ${i}`,
+    code: `C${i}`,
+    hex: `#${i.toString(16).padStart(6, '0')}`,
+  }))
+}
+
 // 22 wide so the column ruler emits both 10 and 20; 14 rows for a 10 ruler line.
 function stitchFixture() {
   return makeFixture('stitch', STITCH_PALETTE, 22, 14, (r, c) => (r + c) % STITCH_PALETTE.length, '1.6 x 1.0 in on 14ct aida')
@@ -117,6 +132,38 @@ describe('buildPatternChart (HTML)', () => {
     const symbols = [...html.matchAll(/class="sym">([^<]+)</g)].map((m) => m[1])
     expect(symbols.length).toBe(stitchFixture().craft.counts.length)
     expect(new Set(symbols).size).toBe(symbols.length)
+  })
+
+  it('keeps every symbol distinct past the 45 singles (no index % 45 collision)', () => {
+    // 120 colors, one per cell: color 45 and color 90 used to both collapse to
+    // the doubled glyph 'XX'; the band+base pairing must keep all 120 distinct.
+    const n = 120
+    const cols = 24
+    const rows = 5
+    const fixture = makeFixture('stitch', distinctStitchPalette(n), cols, rows, (r, c) => r * cols + c)
+    expect(fixture.craft.counts.length).toBe(n)
+    const wide = buildPatternChart(fixture as never, { format: 'html' })
+    const symbols = [...wide.matchAll(/class="sym">([^<]+)</g)].map((m) => m[1])
+    expect(symbols.length).toBe(n)
+    expect(new Set(symbols).size).toBe(n)
+  })
+
+  it('draws knit chart cells wider than tall, and other crafts square', () => {
+    const knit = buildPatternChart(
+      makeFixture('knit', KNIT_PALETTE, 6, 6, (r, c) => (r + c) % KNIT_PALETTE.length) as never,
+      { format: 'svg' },
+    )
+    const km = knit.match(/<rect x="26" y="26" width="([\d.]+)" height="([\d.]+)"/)
+    expect(km).not.toBeNull()
+    expect(Number(km![1])).toBeGreaterThan(Number(km![2]))
+
+    const lego = buildPatternChart(
+      makeFixture('lego', LEGO_PALETTE, 6, 6, (r, c) => (r + c) % LEGO_PALETTE.length) as never,
+      { format: 'svg' },
+    )
+    const lm = lego.match(/<rect x="26" y="26" width="([\d.]+)" height="([\d.]+)"/)
+    expect(lm).not.toBeNull()
+    expect(Number(lm![1])).toBe(Number(lm![2]))
   })
 
   it('embeds a print stylesheet', () => {
@@ -200,10 +247,28 @@ describe('buildMcFunction', () => {
     expect(out).toContain('setblock ~1 ~1 ~ ')
   })
 
-  it('throws above 96x96', () => {
+  it('throws when columns exceed the cap (impossible via the UI)', () => {
     const big = { columns: 97, rows: 97, totalCells: 97 * 97, counts: [], physical: { widthMm: 0, heightMm: 0, label: '' }, craft: 'mc' as const }
     const artwork = { rows: [], text: '', columns: 97, rowCount: 97, sourceAspect: 1, craft: big }
     expect(() => buildMcFunction(artwork as never)).toThrow(/96x96/)
+  })
+
+  it('truncates an over-tall pattern to the row cap with an honest note, not a throw', () => {
+    // Reachable case: columns are capped at 96 by the settings guard, but a tall
+    // image drives rows past 96. Rather than refuse the export the user reached
+    // with the only size control, emit the top 96 rows and say so.
+    const cols = 10
+    const rows = 120
+    const fixture = makeFixture('mc', MC_PALETTE, cols, rows, (r, c) => (r + c) % MC_PALETTE.length)
+    let out = ''
+    expect(() => { out = buildMcFunction(fixture as never) }).not.toThrow()
+    const setblocks = out.split('\n').filter((l) => l.startsWith('setblock '))
+    expect(setblocks.length).toBe(cols * 96)
+    expect(out).toContain('cropped to the top')
+    // The cropped block sits upright on the ground: top row at dy = 96, bottom
+    // emitted row at dy = 1.
+    expect(out).toContain('~96 ~')
+    expect(out).toContain('~1 ~')
   })
 
   it('throws for a non-mc craft', () => {

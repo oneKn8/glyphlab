@@ -50,7 +50,17 @@ export function ExportPanel() {
 
   const isAnimation = source?.kind === 'animation'
   const isLive = source?.kind === 'live'
-  const isCraft = (CRAFT_IDS as readonly string[]).includes(settings.mode)
+  // The craft-pattern exports serialize artwork.craft, which is rendered at the
+  // DEFERRED settings, so they gate on the artwork, not the live mode. The block
+  // appears as soon as a craft mode is selected OR the on-screen artwork already
+  // carries a craft report, but the pattern buttons stay disabled (with a reason)
+  // until that report exists - otherwise a click during a pending craft render
+  // throws 'requires an artwork carrying a craft report'. Mode-specific exports
+  // key off the report's own craft type so they match the artwork they build.
+  const craftModeSelected = (CRAFT_IDS as readonly string[]).includes(settings.mode)
+  const craftReport = artwork?.craft ?? null
+  const showCraft = craftModeSelected || craftReport != null
+  const craftPending = craftModeSelected && craftReport == null
   const webmSupported = isWebmRecordingSupported()
   const pngOptions = { scale: pngScale, transparent }
 
@@ -243,34 +253,38 @@ export function ExportPanel() {
         </button>
       </div>
 
-      {isCraft && (
+      {showCraft && (
         <div className="mt-6">
           <p className="text-xs font-semibold text-zinc-400">Craft pattern</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <button className={outlineButton} type="button" disabled={!artwork} title="Printable pattern chart with rulers and legend" onClick={() => void withArtwork((current) => downloadBlob(new Blob([buildPatternChart(current, { format: 'html' })], { type: 'text/html;charset=utf-8' }), 'glyphlab-chart.html'), 'Pattern chart (HTML) downloaded')}>
+            <button className={outlineButton} type="button" disabled={!craftReport} title={craftPending ? 'Rendering the craft pattern…' : 'Printable pattern chart with rulers and legend'} onClick={() => void withArtwork((current) => downloadBlob(new Blob([buildPatternChart(current, { format: 'html' })], { type: 'text/html;charset=utf-8' }), 'glyphlab-chart.html'), 'Pattern chart (HTML) downloaded')}>
               <Grid3x3 aria-hidden="true" className="size-3" /> Chart (HTML)
             </button>
-            <button className={outlineButton} type="button" disabled={!artwork} title="Vector pattern chart with rulers and legend" onClick={() => void withArtwork((current) => downloadBlob(new Blob([buildPatternChart(current, { format: 'svg' })], { type: 'image/svg+xml;charset=utf-8' }), 'glyphlab-chart.svg'), 'Pattern chart (SVG) downloaded')}>
+            <button className={outlineButton} type="button" disabled={!craftReport} title={craftPending ? 'Rendering the craft pattern…' : 'Vector pattern chart with rulers and legend'} onClick={() => void withArtwork((current) => downloadBlob(new Blob([buildPatternChart(current, { format: 'svg' })], { type: 'image/svg+xml;charset=utf-8' }), 'glyphlab-chart.svg'), 'Pattern chart (SVG) downloaded')}>
               <Grid3x3 aria-hidden="true" className="size-3" /> Chart (SVG)
             </button>
           </div>
 
-          {settings.mode === 'mc' && (
+          {craftReport?.craft === 'mc' && (
             <>
-              <button className={outlineButton + ' mt-2 w-full'} type="button" disabled={!artwork} title="setblock function for Minecraft Java 1.13+ (capped at 96 x 96 blocks)" onClick={() => void withArtwork((current) => downloadText(buildMcFunction(current), 'glyphlab.mcfunction'), 'Minecraft function downloaded')}>
+              <button className={outlineButton + ' mt-2 w-full'} type="button" title="setblock function for Minecraft Java 1.13+ (capped at 96 x 96 blocks)" onClick={() => void withArtwork((current) => downloadText(buildMcFunction(current), 'glyphlab.mcfunction'), 'Minecraft function downloaded')}>
                 <Boxes aria-hidden="true" className="size-3" /> .mcfunction
               </button>
               <p className="mt-1.5 text-[10px] leading-4 text-zinc-400">Builds a wall of setblock commands facing you. Capped at 96 x 96 blocks; larger patterns are refused with a note.</p>
             </>
           )}
 
-          {settings.mode === 'lego' && (
-            <button className={outlineButton + ' mt-2 w-full'} type="button" disabled={!artwork} title="BrickLink Wanted List of 1x1 plates (part 3024) by color" onClick={() => void withArtwork((current) => {
+          {craftReport?.craft === 'lego' && (
+            <button className={outlineButton + ' mt-2 w-full'} type="button" title="BrickLink Wanted List of 1x1 plates (part 3024) by color" onClick={() => void withArtwork((current) => {
               if (!current.craft) throw new Error('This render has no bill of materials to export.')
               downloadBlob(new Blob([buildBrickLinkXml(current.craft)], { type: 'application/xml;charset=utf-8' }), 'glyphlab-bricklink.xml')
             }, 'BrickLink wanted list downloaded')}>
               <ToyBrick aria-hidden="true" className="size-3" /> BrickLink XML
             </button>
+          )}
+
+          {craftPending && (
+            <p className="mt-2 text-[10px] leading-4 text-zinc-400">Rendering the craft pattern; the exports enable when it lands.</p>
           )}
         </div>
       )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMOJI_COLUMN_MAX, COLUMN_MAX, maxColumnsForMode, sanitizeSettings } from './settings-guard'
+import { EMOJI_COLUMN_MAX, COLUMN_MAX, SETTING_RANGES, maxColumnsForMode, sanitizeSettings } from './settings-guard'
 import { DEFAULT_SETTINGS, GLYPH_MODES, PALETTE_IDS, type RenderSettings } from './engine'
 import { LIVE_COLUMN_CAP } from './sources/camera'
 
@@ -43,12 +43,36 @@ describe('sanitizeSettings', () => {
 
   it('clamps every numeric field to its legal range', () => {
     const s = sanitizeSettings({ brightness: 1e9, contrast: -1e9, gamma: 1e9, saturation: -1, threshold: 9, edge: 9999 })
-    expect(s.brightness).toBe(100)
-    expect(s.contrast).toBe(-100)
-    expect(s.gamma).toBeLessThanOrEqual(4)
-    expect(s.saturation).toBe(0)
+    expect(s.brightness).toBe(SETTING_RANGES.brightness.max)
+    expect(s.contrast).toBe(SETTING_RANGES.contrast.min)
+    expect(s.gamma).toBe(SETTING_RANGES.gamma.max)
+    expect(s.saturation).toBe(SETTING_RANGES.saturation.min)
     expect(s.threshold).toBe(1)
     expect(s.edge).toBe(100)
+  })
+
+  // A crafted share link or poisoned session could carry a legal-looking tone
+  // value that sits outside the slider's own range; if sanitize did not narrow to
+  // the slider bounds the thumb would pin while the readout showed a wider number.
+  // SETTING_RANGES is the one source both the sliders and this clamp derive from.
+  it('clamps the tone fields to the shared slider bounds (SETTING_RANGES)', () => {
+    const high = sanitizeSettings({ brightness: 1e9, contrast: 1e9, gamma: 1e9, saturation: 1e9 })
+    expect(high.brightness).toBe(SETTING_RANGES.brightness.max)
+    expect(high.contrast).toBe(SETTING_RANGES.contrast.max)
+    expect(high.gamma).toBe(SETTING_RANGES.gamma.max)
+    expect(high.saturation).toBe(SETTING_RANGES.saturation.max)
+    const low = sanitizeSettings({ brightness: -1e9, contrast: -1e9, gamma: -1e9, saturation: -1e9 })
+    expect(low.brightness).toBe(SETTING_RANGES.brightness.min)
+    expect(low.contrast).toBe(SETTING_RANGES.contrast.min)
+    expect(low.gamma).toBe(SETTING_RANGES.gamma.min)
+    expect(low.saturation).toBe(SETTING_RANGES.saturation.min)
+    // The exact PRESSURE repro: gamma:0.25 is legal per the old wider clamp but
+    // below the slider floor; it must now land on the slider min, not pin the thumb.
+    expect(sanitizeSettings({ gamma: 0.25, contrast: 95, brightness: 75 })).toMatchObject({
+      gamma: SETTING_RANGES.gamma.min,
+      contrast: SETTING_RANGES.contrast.max,
+      brightness: SETTING_RANGES.brightness.max,
+    })
   })
 
   it('rejects NaN / Infinity / non-numeric back to the defaults', () => {

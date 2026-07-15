@@ -61,18 +61,18 @@ export function PreviewStage() {
   const settingsRef = useRef(settings)
   settingsRef.current = settings
 
-  const craftPreview = isCraftMode(settings.mode)
-
-  // Animation art path: repaint the current frame's artwork onto the canvas. In a
-  // craft mode the craft cell painter draws the physical piece per cell.
+  // Animation art path: repaint the current frame's artwork onto the canvas. The
+  // painter is chosen from the artwork's own craft report (the artwork renders at
+  // deferred settings), not the live mode, so the cells never get painted with a
+  // renderer that does not match the grid currently on screen.
   useEffect(() => {
     if (source?.kind !== 'animation' || previewMode !== 'art' || !artwork) return
     const canvas = animCanvasRef.current
     const ctx = canvas?.getContext('2d')
     if (!ctx) return
-    const painter = isCraftMode(settings.mode) ? craftPainter(settings.mode) : undefined
+    const painter = artwork.craft ? craftPainter(artwork.craft.craft) : undefined
     drawArtworkToCanvas(artwork, ctx, { background: settings.background, scale: 1, cellPainter: painter })
-  }, [artwork, source, previewMode, settings.background, settings.mode])
+  }, [artwork, source, previewMode, settings.background])
 
   // Live path: an rAF loop that renders only when a new camera frame arrives, so
   // it drops frames under load rather than queueing them. Craft modes plug their
@@ -181,8 +181,8 @@ export function PreviewStage() {
           )
         ) : previewMode === 'art' ? (
           artwork && (
-            craftPreview ? (
-              <CraftPreview artwork={artwork} background={settings.background} craft={settings.mode as CraftId} />
+            artwork.craft ? (
+              <CraftPreview artwork={artwork} background={settings.background} craft={artwork.craft.craft} />
             ) : (
               <div className="border border-zinc-700 p-4 shadow-2xl" style={{ backgroundColor: settings.background }}>
                 <ArtworkPreview artwork={artwork} background={settings.background} />
