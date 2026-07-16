@@ -4,37 +4,44 @@ Turn any image into text art, terminal movies, or a buildable physical pattern. 
 
 **Live studio: [glyphlab-rose.vercel.app](https://glyphlab-rose.vercel.app)**
 
-![All fourteen render modes cycling on the same source image](docs/media/modes.gif)
+![A very unimpressed Pallas's cat cycling through ten render modes](docs/media/modes.gif)
+
+The same deeply unimpressed Pallas's cat, ten ways.
 
 One image goes in. One shared tone pipeline (exposure, contrast, gamma, edge signal, nine dithers, four color models) feeds fourteen render languages. What comes out is real: selectable text you can paste anywhere, ANSI that plays in a terminal, or a pattern chart with a bill of materials you can actually order parts for.
 
 ```text
-                       ---
-                ------------------------
-             --+------------------------+---
-       /----++-------:::::::--:::-----------+-----\
-       ++---++--:::-----------------::::---------++|
-      |++--+-::---..----..........-.....--::-----++|
-      ||+-::---.../:::::........./:::::...---.:::|||
-      |||:+-......|.++++:\......|:++++........-+.|||
-      |||:|.......|:+-++:...\....:++-+:........|:|||
-      |||:|........\::::.::::|...\.:::/........|:|||
-       +|++.........----\:..:|.....---.........+||+|
-       |++:\..........-...:::/.....-........../:|++
-       |+\\\\.........:...--/..../.:..........///++
-        \\\:\.......|: :.-.....--.:..|......./:///
-         \\\:\\.....|:. :::....::: .:|....../:///
-         \\\\:\\.....\::.  ....   ::/.....//:////
-          \\\\\:\-....\.:::.....::./....-/://///
-           \\\\\::+-....---.....--....-/:://///
-             \\\\--:----..........----::-////
-              \\++----::----------:::--+++//
-                +++---------::---------+++
-                  ---+--------------+---
-                      --------------
+⠸⠐⠀⠀⠄⠠⠀⠀⠀⠄⡠⡀⡄⣄⢢⢊⢐⢡⢑⡃⣃⠪⡺⡜⢔⢑⢸⢸⢱⢹⢸⡪⡮⡢⠑⠔⠀⠀⠐⠐⠁⠂⠀⠀⠀⠀⠀⠀⠀⠀⡀⢂⢐⢐⢐⠔
+⢨⠀⢀⢢⢰⢰⡰⡱⡕⡇⡇⡗⣽⡪⣳⢵⢱⢱⢑⢌⢆⢇⠂⠨⠀⠂⠱⣑⠕⡧⣳⠹⡑⠁⠌⠨⢂⠀⠄⠀⠀⠀⠀⠀⠀⢀⢀⢄⢄⢅⢰⢐⠔⡠⢑⢌
+⢑⢁⢢⢗⢝⣕⢵⠱⡕⢇⢹⢸⣘⡪⡓⡳⠱⣃⠣⡑⡢⡁⠌⠀⢀⠁⠄⠑⢧⡙⢜⢕⢄⢅⢡⣁⠢⡂⡔⡨⡰⡂⠢⡐⠨⢊⢎⡪⡊⢎⢌⠆⢕⠰⢐⢀
+⠀⠔⡝⠕⢝⢠⠱⡰⡪⡪⣺⢱⢱⢹⠸⡜⣄⢌⡪⣐⢔⡰⡰⡨⡄⣆⢢⢡⢢⢹⢐⢑⠌⡂⡣⠪⡨⡪⡸⡨⡢⡪⢪⢠⢅⢄⠡⢑⠘⠌⡔⡡⢡⢑⠅⡐
+⠀⠀⠌⡮⡪⠦⣅⠇⡎⡜⡜⡎⡧⡃⡣⡹⡸⣌⢎⢆⢕⢜⢼⢸⢸⠰⡱⡱⣘⢜⢌⡪⡪⡳⡸⡘⡌⡆⡕⢌⢆⢪⢢⠣⡱⡱⡌⡔⡜⡜⢔⠨⡂⠕⢐⠈
+⢠⢠⢣⢣⢮⢱⢱⢍⢎⢎⡪⡪⡢⡱⢌⠮⡪⡲⣓⢵⡱⣣⢊⢮⢢⢣⢣⢪⢪⢪⢕⢅⢇⢕⢱⢱⢑⢕⢘⢌⢎⡪⣲⢱⢕⣪⠸⡨⡪⡪⡱⡱⠨⠨⠠⢈
+⡕⡕⡕⢝⡪⢇⢇⢇⢇⢇⠇⡕⣕⢕⢵⡹⡩⢧⡣⡣⡫⡌⡬⡪⡪⡸⡜⡜⡜⡸⡨⢪⢢⢣⢱⠸⡨⡢⡣⡱⡱⡱⣕⢵⡱⡣⡫⢌⢆⢇⢕⠸⢘⠨⠐⠠
+⢱⢱⢱⢱⢪⢗⡕⣕⢎⢆⢕⢜⡬⢮⡘⣞⢜⢵⠣⡝⣜⢜⢌⢇⠧⣓⢕⡕⣕⢕⣃⢇⡭⡣⡣⡃⡇⡕⡜⡜⡪⡲⣲⢅⢇⢣⢣⢣⠣⡳⢐⠡⡑⢌⠌⠠
+⢨⢎⢜⢜⠜⢔⠜⣜⢬⠢⡃⡇⡏⡃⡕⢘⠭⡃⢏⢎⢎⠄⡇⡪⢪⠪⣃⢣⠣⡒⠎⢧⢣⣓⠬⡪⢢⠱⡡⡣⢭⢹⢸⢱⢹⢸⡐⡅⡇⡇⢅⢕⠸⡐⠄⠂
+⢸⢘⢔⢕⢵⢱⢩⠲⡘⡔⠡⡊⡔⡜⡌⡄⡮⡘⣕⠬⡘⢄⢅⠅⡕⣜⢔⢱⢨⢠⢱⠱⡌⡢⡃⡪⡊⢎⢪⢪⢪⢢⢣⢊⢎⠪⡐⢕⢕⢕⡑⢌⠊⠄⠂⠀
+⢢⢡⢣⢣⡣⣣⢳⠣⡓⢜⢨⠪⢖⡥⣓⡹⣘⡔⡜⡝⡸⣰⢱⠱⡩⣎⢢⡨⡪⡪⠪⡪⣲⢱⢐⠔⢜⠬⡸⡸⡸⡰⡱⡑⡕⡍⠜⡜⡸⡨⡪⡢⡑⡅⠅⠀
+⡜⡜⡜⡔⡕⡪⡪⡱⡝⣝⢭⢝⡕⡎⢔⢩⢓⢇⢇⢕⣕⢕⢕⢵⢱⢐⢗⢝⢝⢘⢥⡓⣜⢲⡑⢧⢣⢑⢌⢆⢇⢇⢇⢳⢘⢜⢜⠰⡑⡕⡕⣕⠎⠔⠀⠄
+⢕⠅⡇⡇⡗⢝⢌⢎⢎⢎⢕⡲⡰⡸⡸⡑⡵⣱⢱⢣⢡⢍⡑⢕⢒⢆⢇⢎⢳⢱⢡⢕⢆⠇⢞⢜⢜⢆⢕⢰⢱⢑⢕⢕⢕⠕⡅⡣⡱⡡⡣⡣⡇⢇⠃⠅
+⢅⢇⢕⢕⢭⢣⢏⡮⡣⢊⢜⢜⠼⡼⡼⡼⡼⡜⡦⣣⠡⡃⣌⢮⢪⣪⡪⡼⡔⣕⢕⢖⢦⢹⢨⢘⢜⢌⢖⠔⡡⠣⡃⡎⡔⡍⡊⢆⠕⡕⢜⢜⠜⡌⡪⡈
+⢜⢎⠧⣫⢱⢽⢕⢏⢎⢮⠮⣳⢻⢜⢎⢕⡭⣪⢹⢱⢑⠕⡱⡩⡱⡑⡍⡎⢮⢪⢭⢇⡇⡇⡇⡇⢎⢮⢚⢎⢆⢣⠱⡨⡢⡱⢉⢢⠱⡱⡑⡕⡕⡡⡂⠆
+⡸⡸⢉⢦⣳⢝⡭⡪⣓⢗⡯⡗⣏⢇⢇⢇⢕⠜⢜⡘⡤⢅⠣⠳⢌⢎⢜⢜⠜⡕⢵⡱⡕⣇⢧⡫⡒⡕⡕⡝⢮⡘⠜⡌⢆⠕⡅⡅⡣⡣⡣⡣⡣⣂⢊⠈
+⡢⡣⢧⢻⡪⣏⢮⢪⢊⢇⠕⡜⡜⡜⡜⡔⢥⢝⡲⢕⢝⢜⢝⢜⢜⢔⡱⢨⢪⢪⢣⢣⢃⢇⠳⡱⡓⡜⣜⢬⢓⢮⡑⢌⠢⡱⢸⢨⠸⡸⡸⢪⢣⢣⠢⠡
+⢍⠇⡯⣳⣹⢪⠪⡒⢕⢅⢇⢣⢊⢆⢕⢪⢪⢎⢎⢎⢎⢎⢎⢎⢎⢎⢆⠇⡎⢎⢆⢣⠱⡑⡅⢇⢣⢣⠝⣎⠮⣎⠢⢕⢌⠢⡡⡃⡇⡪⢢⢣⢳⡑⠅
+⢪⢪⠪⡪⣊⠢⡱⡑⡕⡥⡣⡕⡕⡕⢜⢜⢜⢜⢜⢜⢜⢜⢔⠕⡅⡇⢇⢣⢃⢇⢇⢇⢇⢧⢱⠸⡨⡢⢪⢪⢲⢩⢪⠣⡣⡑⢕⠜⢔⠱⡘⡌⢎⢪⠪⡕
+⢸⢢⢣⢊⢢⢑⠕⡜⡜⡜⡜⡜⡜⡜⢜⠜⡜⡜⡜⡜⢬⢢⢣⠣⡣⡪⡱⡡⡣⡪⡪⡪⡪⡪⡪⡣⢕⡱⡱⡱⡡⢣⠣⡑⡕⢝⡔⡍⡆⢇⢇⢣⢣⢣⢣⠱
+⡐⢕⢜⢐⢅⠢⡣⢣⢫⢪⢪⢪⢪⢸⢰⢱⢑⢕⢱⠱⡱⢑⢅⠇⢕⢑⠕⡌⡪⡢⡣⡣⡣⡫⡪⡎⡎⢎⢎⡊⢎⢖⠍⢆⢇⠣⡳⡱⡑⡅⡇⡕⡕⡕⢕⢍
+⡢⡱⡐⢕⢔⢑⠜⡜⡜⡜⡔⡕⡕⡕⡅⡇⡇⡇⡕⡅⢇⢕⠜⡜⡌⡆⡇⡕⡕⡅⡇⡎⡎⡎⡧⡹⡬⡣⡱⡘⢌⠢⢹⠰⡢⡑⡜⡜⡜⡜⡜⡌⡆⣇⢣⡱
+⡪⠢⡊⢆⡣⡱⢸⢐⠕⡕⢅⢇⢣⢱⢱⢱⢱⢱⠱⡸⡘⡔⡕⡕⡕⡜⢌⢎⢎⢎⢪⠪⡚⡼⡜⢮⡪⡇⢇⢏⠢⠨⡐⢅⢕⠬⣊⠪⡣⡣⣣⢣⢣⢣⢣⢹
+⢜⠨⠢⡱⡨⡊⢆⠕⡑⠜⢌⢢⢑⢕⢕⢅⢇⢇⢣⢱⢑⢜⢜⢜⢜⢜⢸⢸⢸⢨⢪⢪⢪⢪⢎⠦⡙⢜⢜⢈⢃⢅⢜⡜⡜⡜⡔⡕⡕⡕⡕⡅⡇⡇⡇⣗
+⢌⠪⡑⡜⡔⢕⢅⠣⢊⠌⠌⡊⠔⡱⢱⢱⠸⡸⡨⡪⡸⡨⢪⢪⠣⢣⢣⠣⡳⡱⡱⡱⡸⡘⡜⢸⠨⡂⠄⡐⢕⠌⡓⢮⢪⢪⢪⢲⢱⢱⠱⡱⡕⡇⡇⡮
+⠢⠡⡑⡜⡜⢜⢔⢑⠔⡁⠅⢜⢔⠨⡂⡅⡌⡘⠜⢜⢜⡐⡕⡢⡅⢕⢄⢑⠌⠌⢪⢘⠨⠂⢊⠨⢐⢄⠅⡢⠪⡘⢮⢣⠣⡣⡣⡣⡣⡃⡇⡇⡇⡇⡇⢧
+⡑⠅⢕⢕⢕⢕⠕⡔⠅⡂⠡⢑⠰⢑⠑⢌⠢⡣⡱⡑⢔⠌⡊⡬⡪⡲⢁⠢⠊⠌⠠⠀⠄⡑⢄⠑⠅⠌⡂⠜⡜⡜⡸⡸⡜⡜⢜⠮⡪⣪⢪⢚⢜⢪⢺⢸
+⢌⠪⡸⡸⡸⡑⢕⠌⡢⠨⠨⢐⢁⢂⠇⢕⢜⢪⠪⢂⠆⢬⠨⢊⠌⠊⠂⠨⠀⠌⠌⠜⠠⠨⠐⠨⠠⢑⡂⡇⡎⡜⣔⢕⢱⢱⢱⢱⢱⢸⣘⢕⢜⡌⣎⢪
 ```
 
-That is the built-in face demo through Contour mode: Sobel edge orientation choosing stroke glyphs, not just brightness picking density. It is plain text. Select it, copy it, paste it.
+That is a real Pallas's cat (the internet's permanently unimpressed wildcat) in Braille micro-pixels: every character carries a 2x4 dot grid, Floyd-Steinberg dithered. It is plain text. Select it, copy it, paste it into a chat.
 
 ## Fourteen render languages, three families
 
@@ -48,9 +55,9 @@ ASCII and Custom also offer Structure mapping: every glyph in the ramp is raster
 
 ## Craft patterns you can actually build
 
-![LEGO mosaic mode with bill of materials](docs/media/lego.png)
+![A quokka and her joey as a LEGO mosaic, with the bill of materials](docs/media/lego.png)
 
-Craft modes quantize the image to real, sourced color sets and treat the result as a build plan:
+That is a quokka (the world's happiest animal) and her joey as 2,016 LEGO plates, with the exact parts list. Craft modes quantize the image to real, sourced color sets and treat the result as a build plan:
 
 - **LEGO** matches against 45 solid plate colors keyed by BrickLink color ID, counts every 1x1 plate, computes baseplate size in centimeters, and exports a BrickLink wanted-list XML you can upload to order the parts.
 - **Cross-stitch** uses 125 DMC floss codes, an aida-count select (11/14/16/18) that drives true finished-size math, and a printable chart with a distinct symbol per floss, rulers every ten stitches, and a legend.
@@ -62,9 +69,9 @@ The palette hex values are on-screen approximations; the codes are the ordering 
 
 ## Motion: glyph movies
 
-![A 12-frame animation rendered as terminal pixels, exported by GlyphLab itself](docs/media/glyph-movie.gif)
+![A cat losing its mind at a fish tank, rendered as terminal pixels and exported by GlyphLab itself](docs/media/glyph-movie.gif)
 
-The GIF above was exported by GlyphLab from GlyphLab. Drop an animated GIF or a video file, or point your camera at yourself, and the whole pipeline runs per frame with a transport bar (play, loop, scrub, step). Any animation exports as:
+That is a cat reacting to a fish tank, rendered in terminal pixels, and the GIF itself was exported by GlyphLab. Drop an animated GIF or a video file, or point your camera at yourself, and the whole pipeline runs per frame with a transport bar (play, loop, scrub, step). Any animation exports as:
 
 - **WebM** and **animated GIF** of the rendered glyph frames;
 - a **self-playing terminal movie**: a plain `sh` script with the ANSI frames embedded, alt-screen handling, real per-frame timing, and hostile-content-safe quoting;
@@ -130,3 +137,11 @@ npm run lint && npm test && npm run build
 A pure TypeScript engine (`src/lib/engine`) renders a canonical artwork object from ImageData plus settings; a registry dispatches fourteen renderers over one shared sampling and tone pipeline; every exporter and both preview paths (DOM span grid for stills, canvas for motion and crafts) consume that same object; a single settings guard validates everything that enters from links or storage. React 19, Vite, Tailwind. One runtime dependency: `gifenc`.
 
 See [docs/SPEC.md](docs/SPEC.md) for the full product and technical specification.
+
+## Image credits
+
+The demo subjects in this README are freely licensed and were rendered with GlyphLab itself:
+
+- Pallas's cat by [Vauxford](https://commons.wikimedia.org/wiki/File:Pallas_Cat_(Otocolobus_manul)_(CWPG).jpg), CC BY-SA 4.0, cropped.
+- Quokka with joey by [Looking glass](https://commons.wikimedia.org/wiki/File:Quokka_cropped.jpg), CC BY-SA 2.0.
+- Cat reacting to a fish tank by [Danmation](https://commons.wikimedia.org/wiki/File:Cat_reacting_to_a_fish_tank.webm), CC BY 3.0, trimmed.
