@@ -6,3 +6,5 @@ output/
 .DS_Store
 .playwright-mcp/
 .claude/
+.vercel/
+.vercel
