@@ -1,44 +1,132 @@
 # GlyphLab
 
-A private, browser-native studio for turning stills, animations, video, live camera, and typed banners into ASCII, contour, Unicode block, Braille, halftone, terminal-pixel, emoji, custom-glyph, optical-illusion, and buildable craft-pattern art (LEGO, Perler, cross-stitch, knitting, Minecraft). Every pixel is decoded and analyzed on the device. No upload, account, or server is involved.
+Turn any image into text art, terminal movies, or a buildable physical pattern. Entirely in your browser, entirely on your device.
 
-## What works
+**Live studio: [glyphlab-rose.vercel.app](https://glyphlab-rose.vercel.app)**
 
-- Sources: drop, choose, or paste PNG/JPEG/WebP stills; ingest animated GIF, WebP, and APNG or a video file as a frame timeline; sample a live camera; rasterize typed banner text into the same pipeline.
-- Fourteen renderers in three families. Text signal: ASCII density, direction-mapped Contour, 2x4 Braille, custom grapheme ramps, forced-dither Illusion. Block signal: Unicode Blocks with optional 2x2 quadrant and 2x3 sextant subcell detail, clustered-dot Halftone, terminal Pixels half-block, OKLab-matched Emoji. Craft patterns: LEGO plate mosaic, Perler beads, DMC cross-stitch, knitting chart, Minecraft blocks. ASCII and Custom add a Structure mapping that chooses glyphs by shape, not tone alone.
-- Terminal pixels use the U+2580 half-block technique with an independent foreground and background color per cell, doubling vertical resolution for true full-color terminal images; every color export now carries per-cell background.
-- Craft patterns turn the artwork into a buildable object: each of the five crafts ships a verified physical palette keyed by its real ordering code (BrickLink color id, Perler product code, DMC floss code, yarn shade, Minecraft block id), a bill of materials, a printable pattern chart with symbols and 10-cell rulers, and true physical dimensions. Downloads include HTML/SVG charts, a BrickLink wanted-list XML for LEGO, and an .mcfunction wall for Minecraft.
-- Nine dithers: none, Bayer, Floyd-Steinberg, Atkinson, Jarvis, Stucki, Sierra, Burkes, and a void-and-cluster blue-noise screen. Shared exposure, contrast, gamma, edge, threshold, saturation, inversion, auto-levels, and resolution controls apply to every frame.
-- Color: mono, source, duotone, and palette quantization (terminal 16, xterm 256, Game Boy, CGA, pop-art) using OKLab nearest-color matching.
-- Motion: a timeline transport (play, pause, loop, scrub, step, fps readout) drives the whole pipeline per frame; export animations to WebM or animated GIF, or to a glyph movie: a self-playing terminal script, an asciinema .cast recording, or a single-file HTML player.
-- Studio: undo/redo history, a curated style gallery with live thumbnails, named local presets, per-mode setting memory, session autosave, and shareable settings permalinks that carry settings only, never pixels.
-- Instrument: a fidelity meter reporting how faithfully the rendered luminance tracks the source, honest about inversion, flat inputs, and the quantization loss craft palettes introduce.
-- Apple Messages targets with mode-specific measured safe widths, a 10% wrapping reserve, Braille-blank spacing, and an exact-image fallback.
-- Exports: copy text, rich HTML, or PNG; download TXT, PNG (1x/2x/4x, optional transparent), SVG, ANSI (truecolor/256/16/mono), a standalone HTML file, and a Markdown fence.
-- Responsive, keyboard-accessible UI with 1-9 mode shortcuts, undo/redo and playback keys, an about/privacy panel, refined empty states, and built-in demo images.
+![All fourteen render modes cycling on the same source image](docs/media/modes.gif)
 
-## Run locally
+One image goes in. One shared tone pipeline (exposure, contrast, gamma, edge signal, nine dithers, four color models) feeds fourteen render languages. What comes out is real: selectable text you can paste anywhere, ANSI that plays in a terminal, or a pattern chart with a bill of materials you can actually order parts for.
+
+```text
+                       ---
+                ------------------------
+             --+------------------------+---
+       /----++-------:::::::--:::-----------+-----\
+       ++---++--:::-----------------::::---------++|
+      |++--+-::---..----..........-.....--::-----++|
+      ||+-::---.../:::::........./:::::...---.:::|||
+      |||:+-......|.++++:\......|:++++........-+.|||
+      |||:|.......|:+-++:...\....:++-+:........|:|||
+      |||:|........\::::.::::|...\.:::/........|:|||
+       +|++.........----\:..:|.....---.........+||+|
+       |++:\..........-...:::/.....-........../:|++
+       |+\\\\.........:...--/..../.:..........///++
+        \\\:\.......|: :.-.....--.:..|......./:///
+         \\\:\\.....|:. :::....::: .:|....../:///
+         \\\\:\\.....\::.  ....   ::/.....//:////
+          \\\\\:\-....\.:::.....::./....-/://///
+           \\\\\::+-....---.....--....-/:://///
+             \\\\--:----..........----::-////
+              \\++----::----------:::--+++//
+                +++---------::---------+++
+                  ---+--------------+---
+                      --------------
+```
+
+That is the built-in face demo through Contour mode: Sobel edge orientation choosing stroke glyphs, not just brightness picking density. It is plain text. Select it, copy it, paste it.
+
+## Fourteen render languages, three families
+
+| Family | Modes | What makes them distinct |
+| --- | --- | --- |
+| Text signal | ASCII, Contour, Braille, Custom ramp, Illusion | Density ramps, edge-directed strokes, 2x4 Braille micro-pixels, your own glyphs, squint-to-reveal dither |
+| Block signal | Blocks, Halftone, Terminal pixels, Emoji | Unicode shades with 2x2/2x3 subcell detail, print dot screens, half-block true-color pixels, OKLab-matched color tiles |
+| Craft patterns | LEGO, Perler, Cross-stitch, Knit, Minecraft | Quantized to verified physical palettes, with a bill of materials and a printable chart |
+
+ASCII and Custom also offer Structure mapping: every glyph in the ramp is rasterized into a coverage atlas and each image cell picks the glyph whose shape matches its local detail, not just its tone.
+
+## Craft patterns you can actually build
+
+![LEGO mosaic mode with bill of materials](docs/media/lego.png)
+
+Craft modes quantize the image to real, sourced color sets and treat the result as a build plan:
+
+- **LEGO** matches against 45 solid plate colors keyed by BrickLink color ID, counts every 1x1 plate, computes baseplate size in centimeters, and exports a BrickLink wanted-list XML you can upload to order the parts.
+- **Cross-stitch** uses 125 DMC floss codes, an aida-count select (11/14/16/18) that drives true finished-size math, and a printable chart with a distinct symbol per floss, rulers every ten stitches, and a legend.
+- **Perler** covers 50 midi bead colors with 29x29 pegboard split lines in the chart.
+- **Knit** charts at a real 20 stitches x 26 rows per 10 cm gauge, so the finished piece has the same proportions as the photo.
+- **Minecraft** maps to 32 block colors (wool and terracotta; concrete shares wool's map colors byte-for-byte, so it is documented as a substitution instead) and exports a `.mcfunction` that builds your image as a wall in Java Edition 1.13+.
+
+The palette hex values are on-screen approximations; the codes are the ordering truth, and the app says so. The bill of materials always sums exactly to the grid.
+
+## Motion: glyph movies
+
+![A 12-frame animation rendered as terminal pixels, exported by GlyphLab itself](docs/media/glyph-movie.gif)
+
+The GIF above was exported by GlyphLab from GlyphLab. Drop an animated GIF or a video file, or point your camera at yourself, and the whole pipeline runs per frame with a transport bar (play, loop, scrub, step). Any animation exports as:
+
+- **WebM** and **animated GIF** of the rendered glyph frames;
+- a **self-playing terminal movie**: a plain `sh` script with the ANSI frames embedded, alt-screen handling, real per-frame timing, and hostile-content-safe quoting;
+- an **asciinema `.cast`** (v2) for embedding terminal players;
+- a **single-file HTML player** with scrub controls and its size shown before you download it.
+
+Terminal pixels mode is the recommended movie profile: each character cell is a half-block carrying two true-color pixels, which doubles vertical resolution in any modern terminal.
+
+```text
+              ⢀⢀⣄⣠⣤⣢⣤⣔⣄⣠⣀⠀⡀
+         ⣠⣰⡴⠟⠋⠋⠉⠂⢂⠀⠀⠐⠈⠊⠉⠛⡺⢶⣤⡠
+       ⢠⢴⠟⠍⠂                ⠐⠙⠷⣥⡠
+     ⢠⡾⠫⠁ ⢀⢠⡀                 ⠈⠝⣮⡄
+    ⣼⠏⠌  ⣔⣶⢏                    ⢛⣧⢀
+   ⡾⠑  ⢄⣿⣹⡎⠂                    ⠘⢷⡠
+  ⡿⠁ ⠠⣸⢟⣜⡾⡀                      ⠑⣻⡠
+  ⡇⠁ ⢢⣟⣜⢮⢳⡇                      ⢺⡇
+  ⠈  ⠠⣽⡪⡮⡪⣏⡇⡀                    ⠐⣗⡁
+  ⢀  ⠠⣟⡝⣞⢜⡖⡽⡆                    ⢈⣾
+   ⢄ ⠐⢽⡺⣜⢵⡹⡪⡿⡔                  ⢀⡯⠂
+   ⡇  ⠪⣯⡺⡜⣎⢯⢺⡻⣔                ⢀⢱⡇
+   ⡠ ⠐⢹⡮⡳⡵⣹⡪⡮⣛⣧⣂              ⢄⡿
+    ⡠  ⠻⣧⡫⡮⣚⢮⡺⣜⢽⢮⣆⡀⡀          ⡐⣼⠑
+    ⢷⡄⡀ ⢊⢷⣝⢎⢧⢳⢕⢧⡳⡹⣝⢶⣥⣢⡠⣀⢀⢀⢀⢀⢀⢄⣄⣢⡵⠑ ⣐⡾⠑
+     ⠻⣔⡀  ⠙⠯⣗⣝⢎⢧⣫⢺⡪⣇⢧⡳⣝⢽⡹⡝⣏⢯⡫⣯⢗⠫  ⠠⣸⢞⠈
+      ⠨⢳⣥⢀ ⠈⠈⠝⡫⢧⣗⣵⢳⢕⢧⢳⢕⢧⣫⣺⢮⢗⠫⠑ ⠐⡐⣬⢞⠃⠁
+        ⠘⠝⣮⣄⠄   ⠈⠈⠉⠋⠋⠫⠋⠍⠑⠁  ⡀⣄⡶⡛⠅⠁
+           ⠊⠛⠷⢵⣔⣄⣄⢄⢀⢀⢀⢀⢀⢄⣠⣴⠼⠞⠫⠉
+```
+
+## A studio, not a converter
+
+- **History**: undo/redo with coalescing, keyboard shortcuts (1-9 for modes, space for playback).
+- **Style gallery**: eight curated looks with live thumbnails rendered from your own image.
+- **Presets and memory**: named presets, per-mode setting memory, session autosave. Settings only; pixels are never persisted.
+- **Share links**: the full recipe travels in the URL hash. No server ever sees your image.
+- **Fidelity meter**: an honest instrument that scores how well the rendered tone tracks the source. It drops when you invert, and it tells you what it cannot measure (hue in emoji and craft tiles).
+- **Exports**: copy as text or rich HTML, download TXT, PNG (1x/2x/4x, transparent optional), SVG, self-contained HTML, Markdown fence, and ANSI in truecolor, 256, 16, or mono.
+
+## Private by design
+
+Decoding, sampling, rendering, and every export happen in your browser. There is no server, no account, no analytics, no upload. The camera feed never leaves the device and stops the moment you switch away.
+
+## Run it locally
 
 ```bash
+git clone https://github.com/oneKn8/glyphlab
+cd glyphlab
 npm install
-npm run dev
+npm run dev     # http://localhost:5173
 ```
 
-Open `http://localhost:5173`.
-
-## Verify
+Verify the build the same way it was built:
 
 ```bash
-npm run lint
-npm test
-npm run build
-npm audit
+npm run lint && npm test && npm run build
 ```
 
-## Architecture
+391 tests cover the engine, exporters, and studio state. Every physical palette value, dither kernel, color-space constant, and export format in the codebase was verified against its authoritative source, and the sources are cited in the code.
 
-The app uses React, TypeScript, Vite, and Tailwind CSS over a pure conversion engine under `src/lib/engine`. A canonical `GlyphArtwork` feeds the selectable DOM preview, a shared canvas rasterizer used for live and animated playback, and every exporter. Sources, the motion clock, undo/redo history, presets, the share codec, and the fidelity instrument are separate pure modules with their own tests. Settings arriving from a preset, the autosaved session, or a share link are sanitized to a complete, valid `RenderSettings` before they can reach a renderer, so an unknown mode or an out-of-range column count can never crash the app. Craft renderers quantize each cell to a verified physical palette (`src/lib/engine/craft-palettes.ts`) and draw their pieces through a canvas cell painter, while the craft pattern-chart, bill-of-materials, and glyph-movie builders (`src/lib/exporters-craft.ts`, `src/lib/exporters-movie.ts`) are pure string modules with their own tests. No server, account, analytics, or upload API is involved. The only runtime dependency beyond React is `gifenc` for GIF encoding.
+## Architecture in one breath
 
-See [docs/SPEC.md](docs/SPEC.md) for the product and technical specification.
-</content>
-</invoke>
+A pure TypeScript engine (`src/lib/engine`) renders a canonical artwork object from ImageData plus settings; a registry dispatches fourteen renderers over one shared sampling and tone pipeline; every exporter and both preview paths (DOM span grid for stills, canvas for motion and crafts) consume that same object; a single settings guard validates everything that enters from links or storage. React 19, Vite, Tailwind. One runtime dependency: `gifenc`.
+
+See [docs/SPEC.md](docs/SPEC.md) for the full product and technical specification.
