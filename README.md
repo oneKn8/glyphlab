@@ -80,28 +80,6 @@ That is a cat reacting to a fish tank, rendered in terminal pixels, and the GIF 
 
 Terminal pixels mode is the recommended movie profile: each character cell is a half-block carrying two true-color pixels, which doubles vertical resolution in any modern terminal.
 
-```text
-              ⢀⢀⣄⣠⣤⣢⣤⣔⣄⣠⣀⠀⡀
-         ⣠⣰⡴⠟⠋⠋⠉⠂⢂⠀⠀⠐⠈⠊⠉⠛⡺⢶⣤⡠
-       ⢠⢴⠟⠍⠂                ⠐⠙⠷⣥⡠
-     ⢠⡾⠫⠁ ⢀⢠⡀                 ⠈⠝⣮⡄
-    ⣼⠏⠌  ⣔⣶⢏                    ⢛⣧⢀
-   ⡾⠑  ⢄⣿⣹⡎⠂                    ⠘⢷⡠
-  ⡿⠁ ⠠⣸⢟⣜⡾⡀                      ⠑⣻⡠
-  ⡇⠁ ⢢⣟⣜⢮⢳⡇                      ⢺⡇
-  ⠈  ⠠⣽⡪⡮⡪⣏⡇⡀                    ⠐⣗⡁
-  ⢀  ⠠⣟⡝⣞⢜⡖⡽⡆                    ⢈⣾
-   ⢄ ⠐⢽⡺⣜⢵⡹⡪⡿⡔                  ⢀⡯⠂
-   ⡇  ⠪⣯⡺⡜⣎⢯⢺⡻⣔                ⢀⢱⡇
-   ⡠ ⠐⢹⡮⡳⡵⣹⡪⡮⣛⣧⣂              ⢄⡿
-    ⡠  ⠻⣧⡫⡮⣚⢮⡺⣜⢽⢮⣆⡀⡀          ⡐⣼⠑
-    ⢷⡄⡀ ⢊⢷⣝⢎⢧⢳⢕⢧⡳⡹⣝⢶⣥⣢⡠⣀⢀⢀⢀⢀⢀⢄⣄⣢⡵⠑ ⣐⡾⠑
-     ⠻⣔⡀  ⠙⠯⣗⣝⢎⢧⣫⢺⡪⣇⢧⡳⣝⢽⡹⡝⣏⢯⡫⣯⢗⠫  ⠠⣸⢞⠈
-      ⠨⢳⣥⢀ ⠈⠈⠝⡫⢧⣗⣵⢳⢕⢧⢳⢕⢧⣫⣺⢮⢗⠫⠑ ⠐⡐⣬⢞⠃⠁
-        ⠘⠝⣮⣄⠄   ⠈⠈⠉⠋⠋⠫⠋⠍⠑⠁  ⡀⣄⡶⡛⠅⠁
-           ⠊⠛⠷⢵⣔⣄⣄⢄⢀⢀⢀⢀⢀⢄⣠⣴⠼⠞⠫⠉
-```
-
 ## A studio, not a converter
 
 - **History**: undo/redo with coalescing, keyboard shortcuts (1-9 for modes, space for playback).
